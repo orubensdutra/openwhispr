@@ -519,6 +519,21 @@ function initializeCoreManagers() {
   if (bootAccountId) databaseManager.setActiveAccountId(bootAccountId, { atLaunch: true });
   databaseManager.ensureAccountDefaultFolders();
   clipboardManager = new ClipboardManager();
+  {
+    // Versão personalizada: regras de formatação aplicadas ao colar.
+    const {
+      FormattingRulesStore,
+      parseRulesText,
+      rulesToText,
+    } = require("./src/helpers/formattingRules");
+    const formattingRulesStore = FormattingRulesStore.forUserData(app.getPath("userData"));
+    clipboardManager.setFormattingRulesStore(formattingRulesStore);
+    ipcMain.handle("formatting-rules-get", () => formattingRulesStore.load());
+    ipcMain.handle("formatting-rules-save", (_event, value) => formattingRulesStore.save(value));
+    ipcMain.handle("formatting-rules-parse", (_event, text) => parseRulesText(text));
+    ipcMain.handle("formatting-rules-to-text", (_event, rules) => rulesToText(rules));
+    ipcMain.handle("formatting-rules-preview", (_event, text) => formattingRulesStore.format(text));
+  }
   const { createConnectorManager } = require("./src/helpers/connectors/connectorManager");
   const { createPendingActions } = require("./src/helpers/connectors/pendingActions");
   const { createActionLog } = require("./src/helpers/connectors/actionLog");

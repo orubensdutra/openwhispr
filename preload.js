@@ -125,6 +125,12 @@ contextBridge.exposeInMainWorld("electronAPI", {
   ),
   testProviderConnection: (config) => ipcRenderer.invoke("test-provider-connection", config),
   pasteText: (text, options) => ipcRenderer.invoke("paste-text", text, options),
+  // Versão personalizada: regras de formatação.
+  getFormattingRules: () => ipcRenderer.invoke("formatting-rules-get"),
+  saveFormattingRules: (value) => ipcRenderer.invoke("formatting-rules-save", value),
+  parseFormattingRules: (text) => ipcRenderer.invoke("formatting-rules-parse", text),
+  formattingRulesToText: (rules) => ipcRenderer.invoke("formatting-rules-to-text", rules),
+  previewFormattingRules: (text) => ipcRenderer.invoke("formatting-rules-preview", text),
   captureSelectedText: (options) => ipcRenderer.invoke("capture-selected-text", options),
   cancelSelectionEdit: (sessionId) => ipcRenderer.invoke("cancel-selection-edit", sessionId),
   replaceSelectedText: (sessionId, text, options) =>

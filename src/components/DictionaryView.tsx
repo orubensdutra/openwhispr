@@ -12,6 +12,7 @@ import {
   ChevronDown,
   Download,
   FileText,
+  Bold,
   NotebookPen,
   PanelRight,
   Plus,
@@ -33,6 +34,7 @@ import {
 import { useToast } from "./ui/useToast";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "./ui/tabs";
 import SnippetsView from "./SnippetsView";
+import FormattingRulesView from "./FormattingRulesView";
 import DictionaryEmptyIllustration from "./DictionaryEmptyIllustration";
 import { DictionaryListPicker } from "./dictionary/DictionaryListPicker";
 import { DictionaryToolbar } from "./dictionary/DictionaryToolbar";
@@ -908,6 +910,10 @@ function DictionaryPage({
             <PanelRight size={17} />
             {t("dictionary.tabSnippets")}
           </TabsTrigger>
+          <TabsTrigger value="formatting" variant="pill">
+            <Bold size={17} />
+            Formatação
+          </TabsTrigger>
         </TabsList>
         {tab === "dictionary" && (
           <DictionaryToolbar
@@ -1114,6 +1120,10 @@ function DictionaryPage({
 
       <TabsContent value="snippets" className="flex-1 min-h-0 mt-0 overflow-y-auto">
         <SnippetsView />
+      </TabsContent>
+
+      <TabsContent value="formatting" className="flex-1 min-h-0 mt-0 overflow-y-auto">
+        <FormattingRulesView />
       </TabsContent>
     </Tabs>
   );

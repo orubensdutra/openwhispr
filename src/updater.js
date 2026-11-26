@@ -5,6 +5,10 @@ const UpdateHttpExecutor = require("./helpers/updateHttpExecutor");
 // installs are updated by the package manager instead.
 const isUpdaterSupported = process.platform !== "linux" || Boolean(process.env.APPIMAGE);
 
+// Versão personalizada.
+// Os testes do updater original continuam rodando com as atualizações ligadas.
+const CUSTOM_BUILD_NO_UPDATES = !process.env.NODE_TEST_CONTEXT;
+
 class UpdateManager {
   constructor({ getPolicy = null } = {}) {
     this.updateAvailable = false;
@@ -205,6 +209,14 @@ class UpdateManager {
   }
 
   async checkForUpdates() {
+    // Versão personalizada: não buscar atualizações oficiais, que substituiriam
+    // as regras de formatação por uma versão sem elas.
+    if (CUSTOM_BUILD_NO_UPDATES) {
+      return {
+        updateAvailable: false,
+        message: "Atualizações automáticas desativadas nesta versão personalizada",
+      };
+    }
     try {
       if (this.getPolicy) await this.refreshPolicy();
       if (!this._policyFailure() && this.requestCleanup) await this.requestCleanup;

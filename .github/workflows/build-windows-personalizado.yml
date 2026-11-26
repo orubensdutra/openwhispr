@@ -1,0 +1,117 @@
+# Versão personalizada: gera o instalador do Windows (sem assinatura digital).
+# Roda sozinho a cada alteração no ramo main, ou pelo botão "Run workflow" na aba Actions.
+name: Instalador Windows (versão personalizada)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Setup MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The release pins the catalog on this platform too, and starts with this check.
+      - name: Check the bundled model catalog on a Windows checkout
+        run: node scripts/sync-model-registry.mjs --check
+
+      - name: Verify Windows Authenticode checks
+        run: node --test test/scripts/afterSign.test.js
+
+      - name: Verify Windows hotwords file ACLs
+        # Match the powershell.exe subprocess so it inherits compatible module paths.
+        shell: powershell
+        run: >-
+          node --import tsx --test --test-name-pattern="current-user-only ACL"
+          test/helpers/parakeetWsStartup.test.js
+
+      - name: Install platform-specific native binaries
+        run: npm install @rollup/rollup-win32-x64-msvc lightningcss-win32-x64-msvc @tailwindcss/oxide-win32-x64-msvc --no-save
+
+      - name: Cache native binaries
+        uses: actions/cache@v4
+        with:
+          path: resources/bin
+          # Native helper sources are in the key so source changes cannot
+          # restore stale helper binaries from the cache.
+          key: windows-x64-bin-${{ hashFiles('scripts/download-*.js', 'resources/windows-system-audio-helper.c', 'resources/windows-mic-listener.c') }}
+
+      - name: Download whisper.cpp binaries
+        run: node scripts/download-whisper-cpp.js --current
+        env:
+          GITHUB_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
+
+      - name: Download llama-server binaries
+        run: node scripts/download-llama-server.js --current
+        env:
+          GITHUB_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
+
+      - name: Download sherpa-onnx binaries
+        run: node scripts/download-sherpa-onnx.js --current
+        env:
+          GITHUB_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
+
+      - name: Download yt-dlp binary
+        run: node scripts/download-yt-dlp.js --current
+
+      - name: Download Qdrant binary
+        run: node scripts/download-qdrant.js --current
+        env:
+          GITHUB_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
+
+      - name: Download meeting AEC helper
+        run: node scripts/download-meeting-aec-helper.js --current
+        env:
+          GITHUB_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
+
+      - name: Download windows-fast-paste.exe
+        run: node scripts/download-windows-fast-paste.js
+        env:
+          GITHUB_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
+
+      - name: Compile windows-mic-listener.exe
+        shell: cmd
+        run: |
+          if not exist resources\bin mkdir resources\bin
+          cl /O2 /nologo resources\windows-mic-listener.c /Fe:resources\bin\windows-mic-listener.exe ole32.lib oleaut32.lib
+
+      - name: Cache Electron
+        uses: actions/cache@v4
+        with:
+          path: ~/AppData/Local/electron/Cache
+          key: windows-electron-${{ hashFiles('package-lock.json') }}
+          restore-keys: windows-electron-
+
+      - name: Testar regras de formatação
+        run: node --test test/helpers/formattingRules.test.js
+
+      - name: Gerar instalador
+        shell: bash
+        run: npm run build:win -- --publish never --config electron-builder.unsigned-win.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VITE_AUTH_URL: ${{ vars.VITE_AUTH_URL || 'https://auth.openwhispr.com' }}
+          VITE_OPENWHISPR_API_URL: ${{ vars.VITE_OPENWHISPR_API_URL }}
+
+      - name: Guardar instalador
+        uses: actions/upload-artifact@v7
+        with:
+          name: instalador-windows
+          path: |
+            dist/*.exe
+          retention-days: 30

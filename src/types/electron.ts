@@ -1862,6 +1862,17 @@ declare global {
         /** The provider gave no verdict (busy, down, unreachable); the setup may be used. */
         unverified?: boolean;
       }>;
+      // Versão personalizada: regras de formatação.
+      getFormattingRules?: () => Promise<FormattingRulesState>;
+      saveFormattingRules?: (value: FormattingRulesState) => Promise<FormattingRulesState>;
+      parseFormattingRules?: (text: string) => Promise<{
+        rules: FormattingRule[];
+        errors: Array<{ line: number; text: string; reason: string; imported?: boolean }>;
+      }>;
+      formattingRulesToText?: (rules: FormattingRule[]) => Promise<string>;
+      previewFormattingRules?: (
+        text: string
+      ) => Promise<{ text: string; html: string | null; matched: number }>;
       pasteText: (
         text: string,
         options?: {
@@ -4807,4 +4818,30 @@ declare global {
       sendDebugLog: (message: string) => void;
     };
   }
+}
+
+// Versão personalizada: regras de formatação.
+export type FormattingAlign = "" | "left" | "center" | "right";
+
+export interface FormattingStyle {
+  upper: boolean;
+  bold: boolean;
+  italic: boolean;
+  underline: boolean;
+  align: FormattingAlign;
+}
+
+export interface FormattingRule extends FormattingStyle {
+  phrase: string;
+  /** Formatação do texto que vem depois, até o próximo título. */
+  body: FormattingStyle | null;
+  /** A regra só vale se este trecho já apareceu antes no ditado. */
+  onlyAfter: string;
+  /** Título alinhado que fica na mesma linha do texto seguinte. */
+  sameLine: boolean;
+}
+
+export interface FormattingRulesState {
+  enabled: boolean;
+  rules: FormattingRule[];
 }

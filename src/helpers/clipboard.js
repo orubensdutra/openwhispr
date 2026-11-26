@@ -1071,7 +1071,39 @@ class ClipboardManager {
     if (options.isCancelled?.()) throw pasteCancelledError();
   }
 
-  async _pasteText(text, options = {}) {
+  // Versão personalizada: regras de formatação (maiúsculas, negrito, itálico...).
+  setFormattingRulesStore(store) {
+    this.formattingRulesStore = store || null;
+  }
+
+  _applyFormattingRules(text) {
+    if (!this.formattingRulesStore || typeof text !== "string" || !text) {
+      return { text, html: null };
+    }
+    try {
+      const result = this.formattingRulesStore.format(text);
+      if (result?.html) {
+        debugLogger.debug("Formatting rules applied", { matched: result.matched }, "clipboard");
+      }
+      return { text: result?.text ?? text, html: result?.html ?? null };
+    } catch (error) {
+      debugLogger.warn("Formatting rules failed", { error: error?.message }, "clipboard");
+      return { text, html: null };
+    }
+  }
+
+  _writeTranscriptClipboard(text, html) {
+    if (html) {
+      clipboard.write({ text, html });
+    } else {
+      clipboard.writeText(text);
+    }
+  }
+
+  async _pasteText(rawText, options = {}) {
+    const formatted = this._applyFormattingRules(rawText);
+    const text = formatted.text;
+    const formattedHtml = formatted.html;
     const startTime = Date.now();
     const platform = process.platform;
     let method = "unknown";
@@ -1102,11 +1134,11 @@ class ClipboardManager {
         if (this._isWayland()) {
           waylandWrites.clipboard = this._writeClipboardWayland(text, webContents);
         } else {
-          clipboard.writeText(text);
+          this._writeTranscriptClipboard(text, formattedHtml);
         }
         waylandWrites.primary = this._writePrimarySelection(text);
       } else if (!fastPasteHoldsTranscript) {
-        clipboard.writeText(text);
+        this._writeTranscriptClipboard(text, formattedHtml);
       }
       this.safeLog("📋 Text copied to clipboard:", text.substring(0, 50) + "...");
 
