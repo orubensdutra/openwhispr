@@ -1870,6 +1870,15 @@ declare global {
         errors: Array<{ line: number; text: string; reason: string; imported?: boolean }>;
       }>;
       formattingRulesToText?: (rules: FormattingRule[]) => Promise<string>;
+      exportSnippetsFile?: (
+        snippets: Array<{ trigger: string; replacement: string }>
+      ) => Promise<{ success: boolean; canceled?: boolean; error?: string }>;
+      importSnippetsFile?: () => Promise<{
+        canceled?: boolean;
+        snippets?: Array<{ trigger: string; replacement: string }>;
+        skipped?: number;
+        error?: string | null;
+      }>;
       previewFormattingRules?: (
         text: string
       ) => Promise<{ text: string; html: string | null; matched: number }>;

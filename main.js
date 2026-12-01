@@ -533,6 +533,8 @@ function initializeCoreManagers() {
     ipcMain.handle("formatting-rules-parse", (_event, text) => parseRulesText(text));
     ipcMain.handle("formatting-rules-to-text", (_event, rules) => rulesToText(rules));
     ipcMain.handle("formatting-rules-preview", (_event, text) => formattingRulesStore.format(text));
+    // Versão personalizada: exportar e importar trechos.
+    require("./src/helpers/snippetsFile").registerSnippetsFileIpc(ipcMain);
   }
   const { createConnectorManager } = require("./src/helpers/connectors/connectorManager");
   const { createPendingActions } = require("./src/helpers/connectors/pendingActions");

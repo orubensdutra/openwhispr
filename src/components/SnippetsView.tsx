@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CornerDownLeft, Pencil, Plus, X } from "./icons";
+import { CornerDownLeft, Download, Pencil, Plus, Upload, X } from "./icons";
 import {
   Dialog,
   DialogContent,
@@ -27,6 +27,7 @@ import {
   type Snippet,
 } from "../utils/snippets";
 import DictionaryEmptyIllustration from "./DictionaryEmptyIllustration";
+import { mergeSnippets } from "../utils/snippetsMerge";
 
 interface SnippetVariableChipsProps {
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
@@ -187,6 +188,57 @@ function SnippetsEditor({ listsOwner }: { listsOwner: number }): React.ReactElem
   const [panelOpen, setPanelOpen] = useState(false);
   const [editing, setEditing] = useState<Snippet | null>(null);
   const triggerInputRef = useRef<HTMLInputElement>(null);
+  // Versão personalizada: exportar e importar trechos em arquivo.
+  const [fileNotice, setFileNotice] = useState<{ text: string; error?: boolean } | null>(null);
+  const [fileBusy, setFileBusy] = useState(false);
+  const fileApi = window.electronAPI;
+  const canUseFiles =
+    typeof fileApi?.exportSnippetsFile === "function" &&
+    typeof fileApi?.importSnippetsFile === "function";
+
+  const handleExportFile = async () => {
+    if (!canUseFiles || fileBusy) return;
+    setFileBusy(true);
+    try {
+      const result = await fileApi.exportSnippetsFile!(snippets);
+      if (result.success) {
+        setFileNotice({ text: `${snippets.length} trecho(s) exportado(s).` });
+      } else if (!result.canceled) {
+        setFileNotice({ text: "Não foi possível salvar o arquivo.", error: true });
+      }
+    } finally {
+      setFileBusy(false);
+    }
+  };
+
+  const handleImportFile = async () => {
+    if (!canUseFiles || fileBusy) return;
+    setFileBusy(true);
+    try {
+      const result = await fileApi.importSnippetsFile!();
+      if (result.canceled) return;
+      if (result.error) {
+        setFileNotice({ text: result.error, error: true });
+        return;
+      }
+      const incoming = result.snippets ?? [];
+      if (incoming.length === 0) {
+        setFileNotice({ text: "Nenhum trecho encontrado no arquivo.", error: true });
+        return;
+      }
+      const merged = mergeSnippets(snippets, incoming);
+      if (merged.added || merged.updated) setSnippets(merged.snippets, listsOwner);
+      const parts = [
+        `${merged.added} novo(s)`,
+        `${merged.updated} atualizado(s)`,
+        `${merged.unchanged} já existia(m)`,
+      ];
+      if (result.skipped) parts.push(`${result.skipped} ignorado(s) por estar(em) incompleto(s)`);
+      setFileNotice({ text: `Importação concluída: ${parts.join(", ")}.` });
+    } finally {
+      setFileBusy(false);
+    }
+  };
   const expansionRef = useRef<HTMLTextAreaElement>(null);
 
   const triggerExists = (value: string, except?: string) => {
@@ -331,6 +383,42 @@ function SnippetsEditor({ listsOwner }: { listsOwner: number }): React.ReactElem
         triggerExists={triggerExists}
         onSave={handleSaveEdit}
       />
+
+      {canUseFiles && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void handleImportFile()}
+            disabled={fileBusy}
+          >
+            <Upload size={14} />
+            Importar trechos
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void handleExportFile()}
+            disabled={fileBusy || snippets.length === 0}
+          >
+            <Download size={14} />
+            Exportar trechos
+          </Button>
+          {fileNotice && (
+            <span
+              role="status"
+              className={cn(
+                "text-xs",
+                fileNotice.error ? "text-destructive" : "text-foreground/60"
+              )}
+            >
+              {fileNotice.text}
+            </span>
+          )}
+        </div>
+      )}
 
       {/* ─── Add snippet ─── */}
       {snippets.length > 0 && triggerInput}
