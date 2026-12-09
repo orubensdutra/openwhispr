@@ -1,0 +1,145 @@
+// Versão personalizada: correções por voz dentro do mesmo ditado.
+//
+//   "Três fragmentos pardos. Apagar a última frase. Dois fragmentos pardos."
+//     → "Dois fragmentos pardos."
+//   "Fragmento de fígado medindo 2 cm. Corrigir fígado para baço."
+//     → "Fragmento de baço medindo 2 cm."
+//
+// Comandos (no começo de uma frase; acentos e maiúsculas não importam):
+//   apagar a última frase | apagar a frase anterior
+//   apagar a última palavra
+//   corrigir X para Y | trocar X por Y | substituir X por Y
+// O comando vai até o fim da frase e não fica no texto. Só vale para o que foi
+// dito antes dele, no mesmo ditado.
+
+function fold(text) {
+  return String(text).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+}
+
+// Um caractere por caractere do texto NFC, para os índices baterem.
+function foldKeepLength(text) {
+  return Array.from(String(text).normalize("NFC"))
+    .map((ch) => {
+      const f = fold(ch);
+      return f.length === ch.length ? f : ch;
+    })
+    .join("");
+}
+
+const SENTENCE_START = String.raw`(?:^|(?<=[.!?:;\n])\s*)`;
+const COMMAND_RE = new RegExp(
+  SENTENCE_START +
+    String.raw`(?:` +
+    String.raw`(?<delSentence>apag(?:ar|a|ue)\s+(?:a\s+)?(?:ultima\s+frase|frase\s+anterior))` +
+    String.raw`|(?<delWord>apag(?:ar|a|ue)\s+(?:a\s+)?ultima\s+palavra)` +
+    String.raw`|(?<fix>(?:corrigir|corrige|corrija)\s+(?<fixFrom>.+?)\s+para\s+(?<fixTo>[^.!?\n]+?))` +
+    String.raw`|(?<swap>(?:trocar|troca|troque|substituir|substitui|substitua)\s+(?<swapFrom>.+?)\s+por\s+(?<swapTo>[^.!?\n]+?))` +
+    String.raw`)\s*(?:[.!?]+|(?=\n)|$)`,
+  "u"
+);
+
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function deleteLastSentence(before) {
+  const trimmed = before.replace(/\s+$/u, "");
+  // Fim da frase anterior: o último terminador antes do fim do texto.
+  const body = trimmed.replace(/[.!?]+$/u, "");
+  const cut = Math.max(
+    body.lastIndexOf("."),
+    body.lastIndexOf("!"),
+    body.lastIndexOf("?"),
+    body.lastIndexOf("\n"),
+    body.lastIndexOf(":")
+  );
+  return cut === -1 ? "" : trimmed.slice(0, cut + 1);
+}
+
+// Tira a última palavra e a pontuação depois dela, para o ditado continuar a
+// mesma frase ("três fragmentos castanhos. Apagar a última palavra. Pardos."
+// → "três fragmentos pardos.").
+function deleteLastWord(before) {
+  const trimmed = before.replace(/\s+$/u, "");
+  const punct = /[.!?,;:]+$/u.exec(trimmed);
+  const end = punct ? trimmed.slice(0, punct.index) : trimmed;
+  const m = /\s*[\p{L}\p{N}][\p{L}\p{N}\-/]*$/u.exec(end);
+  if (!m) return before;
+  return end.slice(0, m.index);
+}
+
+// Primeira letra minúscula, a não ser numa sigla ("HER2", "H. pylori" fica).
+function continueSentence(after) {
+  return after.replace(/^(\p{Lu})(\p{Ll})/u, (_m, a, b) => a.toLocaleLowerCase("pt-BR") + b);
+}
+
+function matchCase(original, replacement) {
+  if (
+    original &&
+    original[0] === original[0].toLocaleUpperCase("pt-BR") &&
+    /\p{Lu}/u.test(original[0])
+  ) {
+    return replacement.charAt(0).toLocaleUpperCase("pt-BR") + replacement.slice(1);
+  }
+  return replacement;
+}
+
+// Troca a última vez que `from` aparece em `before` por `to`.
+function replaceLast(before, from, to) {
+  const words = fold(from).trim().split(/\s+/).filter(Boolean).map(escapeRegExp);
+  if (!words.length) return null;
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])${words.join("\\s+")}(?![\\p{L}\\p{N}])`, "gu");
+  const folded = foldKeepLength(before);
+  let last = null;
+  let m;
+  while ((m = re.exec(folded)) !== null) last = m;
+  if (!last) return null;
+  const original = before.slice(last.index, last.index + last[0].length);
+  return (
+    before.slice(0, last.index) +
+    matchCase(original, to.trim()) +
+    before.slice(last.index + last[0].length)
+  );
+}
+
+/**
+ * Aplica as correções por voz. Devolve { text, applied }.
+ * Um comando que não acha o que corrigir é só retirado do texto.
+ */
+function applyVoiceCommands(input) {
+  let text = typeof input === "string" ? input.normalize("NFC") : "";
+  if (!text) return { text, applied: 0 };
+  let applied = 0;
+  for (let guard = 0; guard < 50; guard++) {
+    const m = COMMAND_RE.exec(foldKeepLength(text));
+    if (!m) break;
+    const start = m.index + (m[0].length - m[0].trimStart().length);
+    const end = m.index + m[0].length;
+    let before = text.slice(0, start);
+    let after = text.slice(end).replace(/^\s+/u, "");
+    const g = m.groups;
+    let result = null;
+    if (g.delSentence) result = deleteLastSentence(before);
+    else if (g.delWord) {
+      result = deleteLastWord(before);
+      if (result !== before && /[\p{L}\p{N}]$/u.test(result)) after = continueSentence(after);
+    } else if (g.fix || g.swap) {
+      // Pega o trecho no texto original (com acentos e maiúsculas).
+      const fromAt = m.index + m[0].indexOf(g.fix ? g.fixFrom : g.swapFrom, m[0].search(/\s/));
+      const from = text.slice(fromAt, fromAt + (g.fixFrom ?? g.swapFrom).length);
+      const toFolded = g.fixTo ?? g.swapTo;
+      const toAt = m.index + m[0].lastIndexOf(toFolded);
+      const to = text.slice(toAt, toAt + toFolded.length);
+      result = replaceLast(before, from, to);
+    }
+    if (result !== null) {
+      before = result;
+      applied++;
+    }
+    before = before.replace(/\s+$/u, "");
+    text = before && after ? `${before} ${after}` : before || after;
+  }
+  return { text, applied };
+}
+
+module.exports = { applyVoiceCommands };

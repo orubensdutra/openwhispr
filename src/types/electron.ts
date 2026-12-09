@@ -4859,5 +4859,7 @@ export interface FormattingRulesState {
   /** Encerra o ditado quando ouve a frase de parada. */
   voiceStop?: boolean;
   voiceStopPhrase?: string;
+  /** Correções por voz no mesmo ditado ("apagar a última frase", "corrigir X para Y"). */
+  voiceCommands?: boolean;
   rules: FormattingRule[];
 }

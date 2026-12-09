@@ -356,6 +356,26 @@ export default function FormattingRulesView() {
         />
       </div>
 
+      <div className={cn(CARD_SURFACE_CLASS, "flex items-start justify-between gap-4 p-4")}>
+        <div>
+          <div className="text-sm font-medium">Correções por voz</div>
+          <p className="mt-1 text-sm text-muted-foreground">
+            No começo de uma frase, diga um destes comandos. Ele corrige o que você disse antes, no
+            mesmo ditado, e não vai para o laudo:
+          </p>
+          <ul className="mt-1 list-disc pl-5 text-sm text-muted-foreground">
+            <li>"Apagar a última frase" (ou "apagar a frase anterior")</li>
+            <li>"Apagar a última palavra"</li>
+            <li>"Corrigir fígado para baço" (ou "trocar leve por moderada")</li>
+          </ul>
+        </div>
+        <Toggle
+          checked={state.voiceCommands !== false}
+          onChange={(voiceCommands) => persist({ ...state, voiceCommands })}
+          ariaLabel="Correções por voz"
+        />
+      </div>
+
       <div className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-3 p-4")}>
         <div className="flex items-start justify-between gap-4">
           <div>

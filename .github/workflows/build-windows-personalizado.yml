@@ -98,7 +98,7 @@ jobs:
           restore-keys: windows-electron-
 
       - name: Testar regras de formatação
-        run: node --test test/helpers/formattingRules.test.js test/helpers/snippetsFile.test.js test/helpers/measures.test.js test/helpers/dictatedTables.test.js test/helpers/voiceStop.test.js
+        run: node --test test/helpers/formattingRules.test.js test/helpers/snippetsFile.test.js test/helpers/measures.test.js test/helpers/dictatedTables.test.js test/helpers/voiceStop.test.js test/helpers/voiceCommands.test.js
 
       - name: Gerar instalador
         shell: bash

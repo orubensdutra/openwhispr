@@ -1,0 +1,64 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { applyVoiceCommands } = require("../../src/helpers/voiceCommands.js");
+const { FormattingRulesStore, parseRulesText } = require("../../src/helpers/formattingRules.js");
+
+const cases = [
+  [
+    "Três fragmentos pardos. Apagar a última frase. Dois fragmentos pardos.",
+    "Dois fragmentos pardos.",
+  ],
+  [
+    "Fragmento de fígado medindo 2 cm. Corrigir fígado para baço.",
+    "Fragmento de baço medindo 2 cm.",
+  ],
+  ["Fígado com esteatose. Corrigir fígado para baço.", "Baço com esteatose."],
+  [
+    "Mucosa gástrica com gastrite leve. Trocar leve por moderada. Conclusão: gastrite.",
+    "Mucosa gástrica com gastrite moderada. Conclusão: gastrite.",
+  ],
+  [
+    "Macroscopia: três fragmentos castanhos. Apaga a última palavra. Pardos.",
+    "Macroscopia: três fragmentos pardos.",
+  ],
+  [
+    "Pesquisa de H. pylori positiva. Substituir positiva por negativa.",
+    "Pesquisa de H. pylori negativa.",
+  ],
+  ["Um. Dois. Apagar a frase anterior. Apagar a frase anterior. Três.", "Três."],
+  [
+    "Macroscopia: um fragmento. Apagar a última frase. Dois fragmentos.",
+    "Macroscopia: Dois fragmentos.",
+  ],
+];
+
+for (const [input, expected] of cases) {
+  test(`comando: ${input}`, () => {
+    assert.equal(applyVoiceCommands(input).text, expected);
+  });
+}
+
+test("no meio da frase não é comando", () => {
+  const text = "O paciente vai corrigir a dieta para emagrecer.";
+  assert.deepEqual(applyVoiceCommands(text), { text, applied: 0 });
+});
+
+test("correção que não acha o trecho só tira o comando", () => {
+  const r = applyVoiceCommands("Material: biópsia. Corrigir pele para mucosa.");
+  assert.deepEqual(r, { text: "Material: biópsia.", applied: 0 });
+});
+
+test("no fluxo completo, corrige antes das medidas e das regras", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cmd-"));
+  const store = FormattingRulesStore.forUserData(dir);
+  store.save({ enabled: true, rules: parseRulesText("conclusão | maiúsculo, negrito").rules });
+  const r = store.format(
+    "Fragmento medindo um centímetro. Corrigir um centímetro para dois centímetros. Conclusão: ok."
+  );
+  assert.equal(r.text, "Fragmento medindo 2,0 cm. CONCLUSÃO: ok.");
+  store.save({ ...store.load(), voiceCommands: false });
+  assert.match(store.format("A. Apagar a última frase. B.").text, /Apagar/);
+});

@@ -102,6 +102,7 @@ test("store salva, carrega e respeita desligado", () => {
     tables: true,
     voiceStop: false,
     voiceStopPhrase: "fim do ditado",
+    voiceCommands: true,
     rules: [],
   });
   store.save({ enabled: true, rules: [{ phrase: "laudo", bold: true }] });
