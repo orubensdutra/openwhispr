@@ -86,3 +86,18 @@ test("nova linha dentro de tabela separa as linhas da tabela", () => {
   );
   assert.equal(r.text, "A\tB\nUm\tDois\nTrês\tQuatro");
 });
+
+test("'nova linha' vira <br> no mesmo parágrafo, não parágrafo novo", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "br-"));
+  const store = FormattingRulesStore.forUserData(dir);
+  assert.equal(
+    store.format("Três fragmentos. Nova linha. Dois blocos.").html,
+    "<span>Três fragmentos.<br>Dois blocos.</span>"
+  );
+  store.save({
+    enabled: true,
+    rules: parseRulesText("macroscopia | maiúsculo, negrito, centralizado").rules,
+  });
+  const html = store.format("Macroscopia: três fragmentos. Nova linha. Dois blocos.").html;
+  assert.match(html, /<p style="margin:0">Três fragmentos\.<br>Dois blocos\.<\/p>/);
+});

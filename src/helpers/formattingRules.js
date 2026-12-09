@@ -423,12 +423,27 @@ function applyFormattingRules(input, rules) {
 
   let html;
   if (blockMode) {
-    html = paragraphs
-      .map((p) => {
-        const align = p.align ? `text-align:${p.align};` : "";
-        return `<p style="${align}margin:0">${runsHtml(p) || "<br>"}</p>`;
-      })
-      .join("");
+    // Linhas seguidas sem alinhamento ficam num parágrafo só, separadas por <br>:
+    // o editor do Cosmos põe espaço entre parágrafos, e cada quebra viraria
+    // uma linha a mais. Títulos alinhados e linhas em branco têm parágrafo próprio.
+    const blocks = [];
+    let group = [];
+    const flush = () => {
+      if (group.length) blocks.push(`<p style="margin:0">${group.join("<br>")}</p>`);
+      group = [];
+    };
+    for (const p of paragraphs) {
+      const inner = runsHtml(p);
+      if (!p.align && inner) {
+        group.push(inner);
+        continue;
+      }
+      flush();
+      const align = p.align ? `text-align:${p.align};` : "";
+      blocks.push(`<p style="${align}margin:0">${inner || "<br>"}</p>`);
+    }
+    flush();
+    html = blocks.join("");
   } else {
     html = `<span>${paragraphs.map(runsHtml).join("<br>")}</span>`;
   }
@@ -514,8 +529,15 @@ class FormattingRulesStore {
     const extra = { measures: converted.converted, tables: 0 };
     const segments = tables ? splitDictatedTables(converted.text) : null;
     if (!segments) {
-      if (!enabled) return { text: converted.text, html: null, matched: 0, ...extra };
-      return { ...applyFormattingRules(converted.text, rules), ...extra };
+      const result = enabled
+        ? applyFormattingRules(converted.text, rules)
+        : { text: converted.text, html: null, matched: 0 };
+      // Texto com quebra de linha e sem nenhuma regra: manda mesmo assim em HTML
+      // com <br>, para o Cosmos não transformar cada linha em parágrafo.
+      if (!result.html && /\n/.test(result.text)) {
+        result.html = `<span>${escapeTableHtml(result.text).replace(/\r?\n/g, "<br>")}</span>`;
+      }
+      return { ...result, ...extra };
     }
     // Com tabela ditada: cada trecho de texto passa pelas regras, e a tabela
     // entra como tabela HTML no meio deles.
