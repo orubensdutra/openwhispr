@@ -10,6 +10,12 @@
 const fs = require("fs");
 const path = require("path");
 const { convertMeasures } = require("./measures");
+const {
+  splitDictatedTables,
+  tableToHtml,
+  tableToText,
+  escapeHtml: escapeTableHtml,
+} = require("./dictatedTables");
 
 const FORMATS = ["upper", "bold", "italic", "underline"];
 const ALIGNS = ["left", "center", "right"];
@@ -380,10 +386,11 @@ class FormattingRulesStore {
       this.cache = {
         enabled: raw.enabled !== false,
         measures: raw.measures !== false,
+        tables: raw.tables !== false,
         rules: sanitizeRules(raw.rules),
       };
     } catch {
-      this.cache = { enabled: true, measures: true, rules: [] };
+      this.cache = { enabled: true, measures: true, tables: true, rules: [] };
     }
     return this.cache;
   }
@@ -392,6 +399,7 @@ class FormattingRulesStore {
     const value = {
       enabled: next?.enabled !== false,
       measures: next?.measures !== false,
+      tables: next?.tables !== false,
       rules: sanitizeRules(next?.rules),
     };
     fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
@@ -403,13 +411,39 @@ class FormattingRulesStore {
   }
 
   format(text) {
-    const { enabled, measures, rules } = this.load();
+    const { enabled, measures, tables, rules } = this.load();
     // Versão personalizada: medidas ditadas ("um por zero vírgula um
     // centímetro" → "1,0 x 0,1 cm") antes das regras de formatação.
     const converted = measures ? convertMeasures(text) : { text, converted: 0 };
-    if (!enabled)
-      return { text: converted.text, html: null, matched: 0, measures: converted.converted };
-    return { ...applyFormattingRules(converted.text, rules), measures: converted.converted };
+    const extra = { measures: converted.converted, tables: 0 };
+    const segments = tables ? splitDictatedTables(converted.text) : null;
+    if (!segments) {
+      if (!enabled) return { text: converted.text, html: null, matched: 0, ...extra };
+      return { ...applyFormattingRules(converted.text, rules), ...extra };
+    }
+    // Com tabela ditada: cada trecho de texto passa pelas regras, e a tabela
+    // entra como tabela HTML no meio deles.
+    const plain = [];
+    const html = [];
+    let matched = 0;
+    for (const segment of segments) {
+      if (segment.type === "table") {
+        extra.tables++;
+        plain.push(tableToText(segment));
+        html.push(tableToHtml(segment));
+        continue;
+      }
+      const result = enabled
+        ? applyFormattingRules(segment.text, rules)
+        : { text: segment.text, html: null, matched: 0 };
+      matched += result.matched;
+      plain.push(result.text);
+      html.push(
+        result.html ||
+          `<p style="margin:0">${escapeTableHtml(result.text).replace(/\r?\n/g, "<br>")}</p>`
+      );
+    }
+    return { text: plain.join("\n"), html: `<div>${html.join("")}</div>`, matched, ...extra };
   }
 }
 

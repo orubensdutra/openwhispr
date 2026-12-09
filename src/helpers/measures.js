@@ -226,6 +226,17 @@ function parseMeasure(tokens, i, text) {
     if (!num) return null;
     if (pos > i && !gapIsBlank(text, tokens[pos - 1], tokens[pos])) return null;
     pos = num.next;
+    // "noventa por cento" → "90%" (só um número, sem casa decimal obrigatória).
+    if (
+      parts.length === 0 &&
+      tokens[pos]?.key === "por" &&
+      tokens[pos + 1]?.key === "cento" &&
+      gapIsBlank(text, tokens[pos - 1], tokens[pos]) &&
+      gapIsBlank(text, tokens[pos], tokens[pos + 1])
+    ) {
+      const value = num.decimals ? `${num.intPart},${num.decimals}` : num.intPart;
+      return { start: tokens[i].start, end: tokens[pos + 1].end, text: `${value}%`, next: pos + 2 };
+    }
     let unit = null;
     if (tokens[pos] && UNITS[tokens[pos].key] && gapIsBlank(text, tokens[pos - 1], tokens[pos])) {
       unit = UNITS[tokens[pos].key];

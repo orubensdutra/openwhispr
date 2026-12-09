@@ -74,3 +74,10 @@ test("depois do título MACROSCOPIA, o número por extenso ganha maiúscula", ()
   });
   assert.equal(store.format("Macroscopia: 3 fragmentos.").text, "MACROSCOPIA:\nTrês fragmentos.");
 });
+
+test("percentual por extenso vira número com %", () => {
+  assert.equal(convertMeasures("noventa por cento").text, "90%");
+  assert.equal(convertMeasures("Ki-67 quinze por cento.").text, "Ki-67 15%.");
+  assert.equal(convertMeasures("dois vírgula cinco por cento").text, "2,5%");
+  assert.equal(convertMeasures("cem por cento").text, "100%");
+});

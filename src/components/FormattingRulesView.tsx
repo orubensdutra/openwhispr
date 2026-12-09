@@ -163,6 +163,7 @@ export default function FormattingRulesView() {
   const [state, setState] = useState<FormattingRulesState>({
     enabled: true,
     measures: true,
+    tables: true,
     rules: [],
   });
   const [loaded, setLoaded] = useState(false);
@@ -350,6 +351,27 @@ export default function FormattingRulesView() {
           checked={state.measures !== false}
           onChange={(measures) => persist({ ...state, measures })}
           ariaLabel="Converter medidas e fragmentos"
+        />
+      </div>
+
+      <div className={cn(CARD_SURFACE_CLASS, "flex items-start justify-between gap-4 p-4")}>
+        <div>
+          <div className="text-sm font-medium">Montar tabelas ditadas</div>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Comece com "Tabela", termine com "Fim da tabela". A primeira linha pode ser o título das
+            colunas ("Cabeçalho: marcador, resultado, percentual"). Cada linha termina em ponto
+            final ou "nova linha"; as células são separadas por vírgula ou "próxima coluna". "Vazio"
+            deixa uma célula em branco.
+          </p>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Exemplo: "Tabela. Cabeçalho: marcador, resultado. Receptor de estrógeno, positivo,
+            noventa por cento. Ki-67, quinze por cento. Fim da tabela."
+          </p>
+        </div>
+        <Toggle
+          checked={state.tables !== false}
+          onChange={(tables) => persist({ ...state, tables })}
+          ariaLabel="Montar tabelas ditadas"
         />
       </div>
 

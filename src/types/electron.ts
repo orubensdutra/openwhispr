@@ -1881,7 +1881,7 @@ declare global {
       }>;
       previewFormattingRules?: (
         text: string
-      ) => Promise<{ text: string; html: string | null; matched: number; measures?: number }>;
+      ) => Promise<{ text: string; html: string | null; matched: number; measures?: number; tables?: number }>;
       pasteText: (
         text: string,
         options?: {
@@ -4854,5 +4854,7 @@ export interface FormattingRulesState {
   enabled: boolean;
   /** Converte medidas ditadas ("um por zero vírgula um centímetro" → "1,0 x 0,1 cm"). */
   measures?: boolean;
+  /** Monta tabelas ditadas entre "tabela" e "fim da tabela". */
+  tables?: boolean;
   rules: FormattingRule[];
 }
