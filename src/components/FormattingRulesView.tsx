@@ -182,12 +182,14 @@ export default function FormattingRulesView() {
   const [testText, setTestText] = useState("");
   const [testHtml, setTestHtml] = useState<string | null>(null);
   const [testPlain, setTestPlain] = useState<string | null>(null);
+  const [stopPhraseDraft, setStopPhraseDraft] = useState("fim do ditado");
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!supported) return;
     api.getFormattingRules!().then((value) => {
       setState(value);
+      setStopPhraseDraft(value.voiceStopPhrase || "fim do ditado");
       setLoaded(true);
     });
   }, [api, supported]);
@@ -352,6 +354,44 @@ export default function FormattingRulesView() {
           onChange={(measures) => persist({ ...state, measures })}
           ariaLabel="Converter medidas e fragmentos"
         />
+      </div>
+
+      <div className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-3 p-4")}>
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <div className="text-sm font-medium">Encerrar o ditado por voz</div>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Diga a frase abaixo no fim do ditado e ele termina sozinho, como se você apertasse o
+              atalho. A frase não vai para o laudo. Funciona com o modelo local; pode levar um ou
+              dois segundos para reagir.
+            </p>
+          </div>
+          <Toggle
+            checked={state.voiceStop === true}
+            onChange={(voiceStop) => persist({ ...state, voiceStop })}
+            ariaLabel="Encerrar o ditado por voz"
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor="voice-stop-phrase" className="text-xs text-muted-foreground">
+            Frase de parada:
+          </label>
+          <Input
+            id="voice-stop-phrase"
+            value={stopPhraseDraft}
+            onChange={(e) => setStopPhraseDraft(e.target.value)}
+            onBlur={() => {
+              const phrase = stopPhraseDraft.trim() || "fim do ditado";
+              setStopPhraseDraft(phrase);
+              if (phrase !== state.voiceStopPhrase) persist({ ...state, voiceStopPhrase: phrase });
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+            }}
+            disabled={state.voiceStop !== true}
+            className="h-8 max-w-[240px]"
+          />
+        </div>
       </div>
 
       <div className={cn(CARD_SURFACE_CLASS, "flex items-start justify-between gap-4 p-4")}>

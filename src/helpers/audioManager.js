@@ -1542,6 +1542,20 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
 
   // Managed enterprise STT outranks the local lane, so the local engine never
   // sees this recording, and its refusal must not stop the enterprise route.
+  // Versão personalizada: "fim do ditado" encerra o ditado. Precisa da prévia
+  // local rodando (mesmo escondida) para ouvir a frase.
+  async _voiceStopEnabled() {
+    try {
+      const state = await Promise.race([
+        window.electronAPI?.getFormattingRules?.(),
+        new Promise((resolve) => setTimeout(() => resolve(null), 300)),
+      ]);
+      return Boolean(state?.voiceStop);
+    } catch {
+      return false;
+    }
+  }
+
   _runsLocalPreview() {
     return Boolean(getSettings().useLocalWhisper) && !getManagedTranscriptionResolution();
   }
@@ -1819,7 +1833,8 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
       // Online models stream+commit during capture, so PCM runs even with preview off.
       const streamingCommit = useLocalWhisper && isNvidia && isOnlineParakeetModel(parakeetModel);
       this._streamingCommitActive = false;
-      if (this._runsLocalPreview() && (showTranscriptionPreview || streamingCommit)) {
+      const voiceStop = this._runsLocalPreview() && (await this._voiceStopEnabled());
+      if (this._runsLocalPreview() && (showTranscriptionPreview || streamingCommit || voiceStop)) {
         try {
           this._previewAudioContext = new AudioContext({ sampleRate: 16000 });
           this._previewSource = this._previewAudioContext.createMediaStreamSource(micStream);

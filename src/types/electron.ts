@@ -4856,5 +4856,8 @@ export interface FormattingRulesState {
   measures?: boolean;
   /** Monta tabelas ditadas entre "tabela" e "fim da tabela". */
   tables?: boolean;
+  /** Encerra o ditado quando ouve a frase de parada. */
+  voiceStop?: boolean;
+  voiceStopPhrase?: string;
   rules: FormattingRule[];
 }

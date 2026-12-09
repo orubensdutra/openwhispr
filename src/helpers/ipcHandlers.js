@@ -11861,6 +11861,25 @@ class IPCHandlers {
     let dictationPreviewPolicyError = null;
     // false = headless streaming session (commit-only, no preview window).
     let dictationPreviewDisplay = true;
+    // Versão personalizada: encerrar o ditado por voz ("fim do ditado").
+    let dictationVoiceStop = null;
+    const { VoiceStopDetector } = require("./voiceStop");
+    const readVoiceStopSettings = () => {
+      try {
+        const state = this.clipboardManager?.formattingRulesStore?.load?.();
+        return state?.voiceStop ? { phrase: state.voiceStopPhrase } : null;
+      } catch {
+        return null;
+      }
+    };
+    const checkVoiceStop = (gen, text, { cumulative = false } = {}) => {
+      if (!dictationVoiceStop || gen !== dictationPreviewGen) return;
+      const hit = cumulative ? dictationVoiceStop.setText(text) : dictationVoiceStop.addPiece(text);
+      if (hit) {
+        debugLogger.debug("Voice stop phrase heard; stopping dictation", {}, "audio");
+        this.windowManager.sendStopDictation();
+      }
+    };
     // Bumped on every reset so async preview work can detect a stale session.
     let dictationPreviewGen = 0;
     // Cloud partials can arrive faster than the preview window is created. Keep
@@ -11898,6 +11917,7 @@ class IPCHandlers {
       dictationPreviewModel = null;
       dictationPreviewLanguage = null;
       dictationPreviewDisplay = true;
+      dictationVoiceStop = null;
     };
 
     this._stopLocalDictationPreview = () => {
@@ -11920,8 +11940,9 @@ class IPCHandlers {
     };
 
     const transcribeDictationPreviewChunk = async () => {
-      // The chunked path only feeds the preview window.
-      if (!dictationPreviewDisplay) return;
+      // The chunked path only feeds the preview window (and, in this custom
+      // build, the voice stop phrase).
+      if (!dictationPreviewDisplay && !dictationVoiceStop) return;
       if (dictationPreviewTranscribing) return;
       if (!dictationPreviewBuffer.length) return;
 
@@ -11967,7 +11988,9 @@ class IPCHandlers {
 
         if (gen !== dictationPreviewGen) return;
         if (result?.success && result.text?.trim()) {
-          this.windowManager.appendTranscriptionPreview(result.text.trim());
+          if (dictationPreviewDisplay)
+            this.windowManager.appendTranscriptionPreview(result.text.trim());
+          checkVoiceStop(gen, result.text.trim());
         } else if (result && !result.success) {
           if (isLocalModelPolicyRefusal(result)) {
             stopDictationPreviewForPolicy(
@@ -13269,6 +13292,10 @@ class IPCHandlers {
         dictationPreviewLanguage = language || null;
         dictationPreviewDisplay = display;
         dictationPreviewChunkCount = 0;
+        const voiceStopSettings = readVoiceStopSettings();
+        dictationVoiceStop = voiceStopSettings
+          ? new VoiceStopDetector(voiceStopSettings.phrase)
+          : null;
         if (display) this.windowManager.showTranscriptionPreview("");
 
         if (provider === "nvidia" && this.parakeetManager.supportsOnlineStreaming(model)) {
@@ -13278,6 +13305,7 @@ class IPCHandlers {
                 if (gen === dictationPreviewGen && text && dictationPreviewDisplay) {
                   this.windowManager.showTranscriptionPreview(text);
                 }
+                if (text) checkVoiceStop(gen, text, { cumulative: true });
               },
               onError: (error) => {
                 if (gen !== dictationPreviewGen || dictationPreviewStream !== stream) return;
@@ -13292,7 +13320,7 @@ class IPCHandlers {
                   error: error.message,
                 });
                 dictationPreviewStream = null;
-                if (dictationPreviewDisplay) startDictationPreviewTimer();
+                if (dictationPreviewDisplay || dictationVoiceStop) startDictationPreviewTimer();
               },
             });
             if (gen !== dictationPreviewGen) {
@@ -13316,7 +13344,7 @@ class IPCHandlers {
         }
 
         if (gen !== dictationPreviewGen) return { success: true };
-        if (!display) {
+        if (!display && !dictationVoiceStop) {
           // A headless session exists only to feed the online stream; without
           // one, buffered PCM would just accumulate with no consumer.
           resetDictationPreviewState();

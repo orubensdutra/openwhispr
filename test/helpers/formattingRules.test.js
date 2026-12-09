@@ -96,7 +96,14 @@ test("importação em lista", () => {
 test("store salva, carrega e respeita desligado", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fmt-"));
   const store = FormattingRulesStore.forUserData(dir);
-  assert.deepEqual(store.load(), { enabled: true, measures: true, tables: true, rules: [] });
+  assert.deepEqual(store.load(), {
+    enabled: true,
+    measures: true,
+    tables: true,
+    voiceStop: false,
+    voiceStopPhrase: "fim do ditado",
+    rules: [],
+  });
   store.save({ enabled: true, rules: [{ phrase: "laudo", bold: true }] });
   const fresh = FormattingRulesStore.forUserData(dir);
   assert.equal(fresh.load().rules.length, 1);

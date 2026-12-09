@@ -10,6 +10,7 @@
 const fs = require("fs");
 const path = require("path");
 const { convertMeasures } = require("./measures");
+const { DEFAULT_STOP_PHRASE, stripStopPhrase } = require("./voiceStop");
 const {
   splitDictatedTables,
   tableToHtml,
@@ -369,6 +370,11 @@ function applyFormattingRules(input, rules) {
   return { text: plain, html, matched: matches.length };
 }
 
+function cleanStopPhrase(value) {
+  const phrase = typeof value === "string" ? value.trim().slice(0, 60) : "";
+  return phrase || DEFAULT_STOP_PHRASE;
+}
+
 class FormattingRulesStore {
   constructor(filePath) {
     this.filePath = filePath;
@@ -387,10 +393,19 @@ class FormattingRulesStore {
         enabled: raw.enabled !== false,
         measures: raw.measures !== false,
         tables: raw.tables !== false,
+        voiceStop: raw.voiceStop === true,
+        voiceStopPhrase: cleanStopPhrase(raw.voiceStopPhrase),
         rules: sanitizeRules(raw.rules),
       };
     } catch {
-      this.cache = { enabled: true, measures: true, tables: true, rules: [] };
+      this.cache = {
+        enabled: true,
+        measures: true,
+        tables: true,
+        voiceStop: false,
+        voiceStopPhrase: DEFAULT_STOP_PHRASE,
+        rules: [],
+      };
     }
     return this.cache;
   }
@@ -400,6 +415,8 @@ class FormattingRulesStore {
       enabled: next?.enabled !== false,
       measures: next?.measures !== false,
       tables: next?.tables !== false,
+      voiceStop: next?.voiceStop === true,
+      voiceStopPhrase: cleanStopPhrase(next?.voiceStopPhrase),
       rules: sanitizeRules(next?.rules),
     };
     fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
@@ -411,11 +428,13 @@ class FormattingRulesStore {
   }
 
   format(rawText) {
-    const { enabled, measures, tables, rules } = this.load();
+    const { enabled, measures, tables, voiceStop, voiceStopPhrase, rules } = this.load();
     // Versão personalizada: um trecho com parênteses ditado onde o ditado já
     // pôs parênteses sai dobrado — "(uma cruz)" vira "((+/+++))". Junta em um só.
-    const text =
+    let text =
       typeof rawText === "string" ? rawText.replace(/\(\s*\(([^()]*)\)\s*\)/g, "($1)") : rawText;
+    // Versão personalizada: a frase de parada ("fim do ditado") não vai para o laudo.
+    if (voiceStop && typeof text === "string") text = stripStopPhrase(text, voiceStopPhrase);
     // Versão personalizada: medidas ditadas ("um por zero vírgula um
     // centímetro" → "1,0 x 0,1 cm") antes das regras de formatação.
     const converted = measures ? convertMeasures(text) : { text, converted: 0 };
