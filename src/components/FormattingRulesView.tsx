@@ -338,17 +338,18 @@ export default function FormattingRulesView() {
 
       <div className={cn(CARD_SURFACE_CLASS, "flex items-start justify-between gap-4 p-4")}>
         <div>
-          <div className="text-sm font-medium">Converter medidas</div>
+          <div className="text-sm font-medium">Converter medidas e fragmentos</div>
           <p className="mt-1 text-sm text-muted-foreground">
             Medidas ditadas viram números com uma casa decimal: "um por zero vírgula um centímetro"
             sai como 1,0 x 0,1 cm. Vale para centímetro, milímetro e micrômetro, em qualquer parte
-            do texto, e só quando a medida termina com a unidade.
+            do texto, e só quando a medida termina com a unidade. A quantidade de fragmentos vai por
+            extenso: "3 fragmentos" sai como "três fragmentos".
           </p>
         </div>
         <Toggle
           checked={state.measures !== false}
           onChange={(measures) => persist({ ...state, measures })}
-          ariaLabel="Converter medidas ditadas"
+          ariaLabel="Converter medidas e fragmentos"
         />
       </div>
 

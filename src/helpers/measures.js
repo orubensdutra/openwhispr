@@ -259,9 +259,93 @@ function parseMeasure(tokens, i, text) {
   return { start: tokens[i].start, end: tokens[pos - 1].end, text: formatted, next: pos };
 }
 
+// Número em algarismos antes de "fragmento(s)" vai por extenso:
+// "3 fragmentos" → "três fragmentos", "1 fragmento" → "um fragmento".
+const UNITS_TEXT = [
+  "zero",
+  "um",
+  "dois",
+  "três",
+  "quatro",
+  "cinco",
+  "seis",
+  "sete",
+  "oito",
+  "nove",
+];
+const TEENS_TEXT = [
+  "dez",
+  "onze",
+  "doze",
+  "treze",
+  "quatorze",
+  "quinze",
+  "dezesseis",
+  "dezessete",
+  "dezoito",
+  "dezenove",
+];
+const TENS_TEXT = [
+  "",
+  "",
+  "vinte",
+  "trinta",
+  "quarenta",
+  "cinquenta",
+  "sessenta",
+  "setenta",
+  "oitenta",
+  "noventa",
+];
+const HUNDREDS_TEXT = [
+  "",
+  "cento",
+  "duzentos",
+  "trezentos",
+  "quatrocentos",
+  "quinhentos",
+  "seiscentos",
+  "setecentos",
+  "oitocentos",
+  "novecentos",
+];
+
+function numberToWords(n) {
+  if (n < 10) return UNITS_TEXT[n];
+  if (n < 20) return TEENS_TEXT[n - 10];
+  if (n < 100) {
+    const unit = n % 10;
+    return TENS_TEXT[Math.floor(n / 10)] + (unit ? ` e ${UNITS_TEXT[unit]}` : "");
+  }
+  if (n === 100) return "cem";
+  const rest = n % 100;
+  return HUNDREDS_TEXT[Math.floor(n / 100)] + (rest ? ` e ${numberToWords(rest)}` : "");
+}
+
+function fragmentCountsToWords(text) {
+  let converted = 0;
+  const out = text.replace(
+    /(?<![\d.,\p{L}])(\d{1,3})(\s+)(fragmentos?)(?![\p{L}])/giu,
+    (m, num, sp, word) => {
+      const n = Number(num);
+      if (!Number.isInteger(n) || n > 999) return m;
+      converted++;
+      return numberToWords(n) + sp + word;
+    }
+  );
+  return { text: out, converted };
+}
+
 /** Converte as medidas ditadas no texto. Devolve { text, converted }. */
 function convertMeasures(input) {
-  const text = typeof input === "string" ? input : "";
+  const raw = typeof input === "string" ? input : "";
+  if (!raw) return { text: raw, converted: 0 };
+  const fragments = fragmentCountsToWords(raw);
+  const result = convertMeasureSpans(fragments.text);
+  return { text: result.text, converted: result.converted + fragments.converted };
+}
+
+function convertMeasureSpans(text) {
   if (!text) return { text, converted: 0 };
   const tokens = tokenize(text);
   const replacements = [];
@@ -287,4 +371,4 @@ function convertMeasures(input) {
   return { text: out, converted: replacements.length };
 }
 
-module.exports = { convertMeasures };
+module.exports = { convertMeasures, numberToWords };

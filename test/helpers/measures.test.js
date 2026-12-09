@@ -51,3 +51,26 @@ test("store converte medidas antes das regras e respeita desligado", () => {
   store.save({ enabled: false, rules: [] });
   assert.equal(store.format("um centímetro").text, "1,0 cm");
 });
+
+test("número antes de fragmento(s) vai por extenso", () => {
+  assert.equal(convertMeasures("1 fragmento").text, "um fragmento");
+  assert.equal(convertMeasures("3 fragmentos.").text, "três fragmentos.");
+  assert.equal(convertMeasures("21 fragmentos").text, "vinte e um fragmentos");
+  assert.equal(convertMeasures("135 Fragmentos").text, "cento e trinta e cinco Fragmentos");
+  assert.equal(
+    convertMeasures("3 fragmentos medindo 1 por 0,1 centímetro").text,
+    "três fragmentos medindo 1,0 x 0,1 cm"
+  );
+  assert.equal(convertMeasures("3 blocos").text, "3 blocos");
+  assert.equal(convertMeasures("1,5 fragmentos").text, "1,5 fragmentos");
+});
+
+test("depois do título MACROSCOPIA, o número por extenso ganha maiúscula", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "frag-"));
+  const store = FormattingRulesStore.forUserData(dir);
+  store.save({
+    enabled: true,
+    rules: [{ phrase: "macroscopia", upper: true, bold: true, align: "center" }],
+  });
+  assert.equal(store.format("Macroscopia: 3 fragmentos.").text, "MACROSCOPIA:\nTrês fragmentos.");
+});
