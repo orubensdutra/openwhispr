@@ -265,7 +265,7 @@ const CONTROL_PANEL_CONFIG = {
     spellcheck: false,
     backgroundThrottling: false,
   },
-  title: "Control Panel",
+  title: "Ditado Analys",
   resizable: true,
   show: false,
   frame: false,

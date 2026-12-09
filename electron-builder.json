@@ -261,7 +261,8 @@
     "allowToChangeInstallationDirectory": true,
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true,
-    "include": "resources/nsis/installer.nsh"
+    "include": "resources/nsis/installer.nsh",
+    "shortcutName": "Ditado Analys"
   },
   "dmg": {
     "title": "OpenWhispr",

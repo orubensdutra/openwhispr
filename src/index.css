@@ -1950,3 +1950,28 @@ a:hover {
   border-radius: 8px;
   background-color: var(--color-border);
 }
+
+
+/* ─── Versão personalizada: cores Analys Patologia ───
+   Vermelho #8C1610 como cor principal; laranja #E68A1C só em detalhes.
+   No tema escuro, um vermelho mais claro para ler bem sobre o fundo. */
+:root {
+  --color-primary: #8c1610;
+  --color-ring: #8c1610;
+  --color-link: #8c1610;
+  --color-info: #8c1610;
+  --color-border-active: #8c1610;
+  --gradient-brand-glass: linear-gradient(180deg, #a31d16 0%, #7a120d 100%);
+  --color-analys-orange: #e68a1c;
+}
+.dark {
+  --color-primary: #b3261e;
+  --color-ring: #e0665c;
+  --color-link: #e0665c;
+  --color-info: #e0665c;
+}
+.dark .agent-window,
+.dark:has(.agent-window) {
+  --color-primary: #b3261e;
+  --color-ring: #e0665c;
+}
