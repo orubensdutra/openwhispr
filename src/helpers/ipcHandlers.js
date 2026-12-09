@@ -13296,6 +13296,9 @@ class IPCHandlers {
         dictationVoiceStop = voiceStopSettings
           ? new VoiceStopDetector(voiceStopSettings.phrase)
           : null;
+        if (dictationVoiceStop) {
+          debugLogger.debug("Voice stop listening", { display, provider }, "audio");
+        }
         if (display) this.windowManager.showTranscriptionPreview("");
 
         if (provider === "nvidia" && this.parakeetManager.supportsOnlineStreaming(model)) {

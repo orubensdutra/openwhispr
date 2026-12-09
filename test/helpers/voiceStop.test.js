@@ -16,8 +16,9 @@ test("ouve a frase mesmo dividida entre dois pedaços, e só uma vez", () => {
 
 test("ignora acentos, maiúsculas e pontuação no meio", () => {
   assert.equal(new VoiceStopDetector("fim do ditado").addPiece("FIM, do Ditado!"), true);
-  assert.equal(new VoiceStopDetector("encerrar laudo").addPiece("Encerrar o laudo"), false);
-  assert.equal(new VoiceStopDetector("fim do ditado").addPiece("o fim do ditador"), false);
+  assert.equal(new VoiceStopDetector("encerrar laudo").addPiece("Encerrar o laudo"), true);
+  assert.equal(new VoiceStopDetector("encerrar laudo").addPiece("Laudo em andamento"), false);
+  assert.equal(new VoiceStopDetector("fim do ditado").addPiece("ditado popular"), false);
 });
 
 test("modo em tempo real usa o texto acumulado", () => {
@@ -46,4 +47,24 @@ test("store tira a frase só com a opção ligada", () => {
   store.save({ ...store.load(), voiceStop: true, voiceStopPhrase: "  " });
   assert.equal(store.load().voiceStopPhrase, "fim do ditado");
   assert.equal(store.format("Laudo pronto. Fim do ditado.").text, "Laudo pronto.");
+});
+
+test("frase partida entre pedaços e pequenas variações também valem", () => {
+  const split = new VoiceStopDetector("fim do ditado");
+  assert.equal(split.addPiece("Conclusão: gastrite."), false);
+  assert.equal(split.addPiece("Fim do di"), false);
+  assert.equal(split.addPiece("tado."), true);
+  assert.equal(new VoiceStopDetector("fim do ditado").addPiece("Fim de ditado."), true);
+  assert.equal(new VoiceStopDetector("fim do ditado").addPiece("fim do ditada"), true);
+  for (const text of ["o fim do mundo", "Conclusão: gastrite crônica moderada.", "Sem atipias."]) {
+    assert.equal(new VoiceStopDetector("fim do ditado").addPiece(text), false);
+  }
+});
+
+test("tira do fim também a frase com variação", () => {
+  assert.equal(
+    stripStopPhrase("Conclusão: gastrite. Fim de ditado.", "fim do ditado"),
+    "Conclusão: gastrite."
+  );
+  assert.equal(stripStopPhrase("Normal, sem atipias.", "fim do ditado"), "Normal, sem atipias.");
 });
