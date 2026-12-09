@@ -96,7 +96,7 @@ test("importação em lista", () => {
 test("store salva, carrega e respeita desligado", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fmt-"));
   const store = FormattingRulesStore.forUserData(dir);
-  assert.deepEqual(store.load(), { enabled: true, rules: [] });
+  assert.deepEqual(store.load(), { enabled: true, measures: true, rules: [] });
   store.save({ enabled: true, rules: [{ phrase: "laudo", bold: true }] });
   const fresh = FormattingRulesStore.forUserData(dir);
   assert.equal(fresh.load().rules.length, 1);
@@ -156,4 +156,10 @@ test("'só depois de' sem o trecho anterior: regra não se aplica", () => {
 test("lista de regras volta igual após exportar e importar", () => {
   const { rules } = parseRulesText(LAUDO_RULES);
   assert.deepEqual(parseRulesText(rulesToText(rules)).rules, rules);
+});
+
+test("depois de um título, texto que começa por número não ganha maiúscula", () => {
+  const rules = [{ phrase: "macroscopia", upper: true, bold: true, align: "center" }];
+  const r = applyFormattingRules("Macroscopia: 3 fragmentos.", rules);
+  assert.equal(r.text, "MACROSCOPIA:\n3 fragmentos.");
 });

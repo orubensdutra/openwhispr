@@ -9,6 +9,7 @@
 
 const fs = require("fs");
 const path = require("path");
+const { convertMeasures } = require("./measures");
 
 const FORMATS = ["upper", "bold", "italic", "underline"];
 const ALIGNS = ["left", "center", "right"];
@@ -285,7 +286,8 @@ function applyFormattingRules(input, rules) {
     let piece = rawPiece;
     if (!piece) return;
     if (capitalizeNext) {
-      piece = piece.replace(/\p{L}/u, (ch) => ch.toLocaleUpperCase("pt-BR"));
+      // Só a primeira letra quando o texto começa por letra ("3 fragmentos" fica como está).
+      piece = piece.replace(/^(\s*)(\p{L})/u, (_m, sp, ch) => sp + ch.toLocaleUpperCase("pt-BR"));
       capitalizeNext = false;
     }
     // Quebras de linha dentro do texto viram novos parágrafos com o mesmo alinhamento.
@@ -375,15 +377,23 @@ class FormattingRulesStore {
     if (this.cache) return this.cache;
     try {
       const raw = JSON.parse(fs.readFileSync(this.filePath, "utf8"));
-      this.cache = { enabled: raw.enabled !== false, rules: sanitizeRules(raw.rules) };
+      this.cache = {
+        enabled: raw.enabled !== false,
+        measures: raw.measures !== false,
+        rules: sanitizeRules(raw.rules),
+      };
     } catch {
-      this.cache = { enabled: true, rules: [] };
+      this.cache = { enabled: true, measures: true, rules: [] };
     }
     return this.cache;
   }
 
   save(next) {
-    const value = { enabled: next?.enabled !== false, rules: sanitizeRules(next?.rules) };
+    const value = {
+      enabled: next?.enabled !== false,
+      measures: next?.measures !== false,
+      rules: sanitizeRules(next?.rules),
+    };
     fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
     const tmp = `${this.filePath}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(value, null, 2), "utf8");
@@ -393,9 +403,13 @@ class FormattingRulesStore {
   }
 
   format(text) {
-    const { enabled, rules } = this.load();
-    if (!enabled) return { text, html: null, matched: 0 };
-    return applyFormattingRules(text, rules);
+    const { enabled, measures, rules } = this.load();
+    // Versão personalizada: medidas ditadas ("um por zero vírgula um
+    // centímetro" → "1,0 x 0,1 cm") antes das regras de formatação.
+    const converted = measures ? convertMeasures(text) : { text, converted: 0 };
+    if (!enabled)
+      return { text: converted.text, html: null, matched: 0, measures: converted.converted };
+    return { ...applyFormattingRules(converted.text, rules), measures: converted.converted };
   }
 }
 

@@ -160,7 +160,11 @@ function rulePreview(rule: FormattingRule) {
 export default function FormattingRulesView() {
   const api = window.electronAPI;
   const supported = typeof api?.getFormattingRules === "function";
-  const [state, setState] = useState<FormattingRulesState>({ enabled: true, rules: [] });
+  const [state, setState] = useState<FormattingRulesState>({
+    enabled: true,
+    measures: true,
+    rules: [],
+  });
   const [loaded, setLoaded] = useState(false);
   const [phrase, setPhrase] = useState("");
   const [formats, setFormats] = useState<FormattingStyle>({ ...EMPTY_STYLE, bold: true });
@@ -176,6 +180,7 @@ export default function FormattingRulesView() {
   > | null>(null);
   const [testText, setTestText] = useState("");
   const [testHtml, setTestHtml] = useState<string | null>(null);
+  const [testPlain, setTestPlain] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -286,10 +291,13 @@ export default function FormattingRulesView() {
     const handle = window.setTimeout(async () => {
       if (!testText.trim()) {
         setTestHtml(null);
+        setTestPlain(null);
         return;
       }
       const result = await api.previewFormattingRules!(testText);
       setTestHtml(result.html);
+      // Sem regra que case, mas com medida convertida: mostra o texto puro.
+      setTestPlain(result.text !== testText ? result.text : null);
     }, 200);
     return () => window.clearTimeout(handle);
   }, [testText, state, api, supported]);
@@ -325,6 +333,22 @@ export default function FormattingRulesView() {
           checked={state.enabled}
           onChange={(enabled) => persist({ ...state, enabled })}
           ariaLabel="Ativar regras de formatação"
+        />
+      </div>
+
+      <div className={cn(CARD_SURFACE_CLASS, "flex items-start justify-between gap-4 p-4")}>
+        <div>
+          <div className="text-sm font-medium">Converter medidas</div>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Medidas ditadas viram números com uma casa decimal: "um por zero vírgula um centímetro"
+            sai como 1,0 x 0,1 cm. Vale para centímetro, milímetro e micrômetro, em qualquer parte
+            do texto, e só quando a medida termina com a unidade.
+          </p>
+        </div>
+        <Toggle
+          checked={state.measures !== false}
+          onChange={(measures) => persist({ ...state, measures })}
+          ariaLabel="Converter medidas ditadas"
         />
       </div>
 
@@ -474,6 +498,8 @@ export default function FormattingRulesView() {
             {testHtml ? (
               // O HTML vem do motor de regras, que escapa todo o texto.
               <span dangerouslySetInnerHTML={{ __html: testHtml }} />
+            ) : testPlain ? (
+              <span>{testPlain}</span>
             ) : (
               <span className="text-muted-foreground">Nenhum trecho da lista encontrado.</span>
             )}
