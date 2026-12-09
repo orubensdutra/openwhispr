@@ -101,3 +101,15 @@ test("'nova linha' vira <br> no mesmo parágrafo, não parágrafo novo", () => {
   const html = store.format("Macroscopia: três fragmentos. Nova linha. Dois blocos.").html;
   assert.match(html, /<p style="margin:0">Três fragmentos\.<br>Dois blocos\.<\/p>/);
 });
+
+test("linha em branco que chega pronta vira uma quebra só", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bl-"));
+  const store = FormattingRulesStore.forUserData(dir);
+  store.save({
+    enabled: true,
+    rules: parseRulesText("microscopia | maiúsculo, negrito, centralizado").rules,
+  });
+  const r = store.format("Microscopia: normais.\n\nA pesquisa positiva. Nova linha. Outra.");
+  assert.equal(r.text, "MICROSCOPIA:\nNormais.\nA pesquisa positiva.\nOutra.");
+  assert.match(r.html, /<p style="margin:0">Normais\.<br>A pesquisa positiva\.<br>Outra\.<\/p>/);
+});

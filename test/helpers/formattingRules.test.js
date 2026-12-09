@@ -200,7 +200,7 @@ test("quebras de linha antes e depois do trecho", () => {
   );
   assert.match(
     r.html,
-    /<p style="margin:0"><br><\/p><p style="text-align:center;margin:0"><b>MACROSCOPIA:<\/b>/
+    /<p style="margin:0">Material: biópsia\.<br><br><\/p><p style="text-align:center;margin:0"><b>MACROSCOPIA:<\/b>/
   );
   assert.deepEqual(parseRulesText(rulesToText(rules)).rules, rules);
 });

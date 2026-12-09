@@ -426,21 +426,25 @@ function applyFormattingRules(input, rules) {
     // Linhas seguidas sem alinhamento ficam num parágrafo só, separadas por <br>:
     // o editor do Cosmos põe espaço entre parágrafos, e cada quebra viraria
     // uma linha a mais. Títulos alinhados e linhas em branco têm parágrafo próprio.
+    // Linhas em branco também viram <br> dentro do parágrafo (um parágrafo vazio
+    // somaria o espaço do editor e pareceria duas linhas).
     const blocks = [];
     let group = [];
     const flush = () => {
-      if (group.length) blocks.push(`<p style="margin:0">${group.join("<br>")}</p>`);
+      if (!group.length) return;
+      // Um <br> no fim do parágrafo não aparece: linha em branco no fim leva um a mais.
+      const trailingBlank = group[group.length - 1] === "";
+      blocks.push(`<p style="margin:0">${group.join("<br>")}${trailingBlank ? "<br>" : ""}</p>`);
       group = [];
     };
     for (const p of paragraphs) {
       const inner = runsHtml(p);
-      if (!p.align && inner) {
+      if (!p.align) {
         group.push(inner);
         continue;
       }
       flush();
-      const align = p.align ? `text-align:${p.align};` : "";
-      blocks.push(`<p style="${align}margin:0">${inner || "<br>"}</p>`);
+      blocks.push(`<p style="text-align:${p.align};margin:0">${inner || "<br>"}</p>`);
     }
     flush();
     html = blocks.join("");
@@ -519,6 +523,10 @@ class FormattingRulesStore {
       typeof rawText === "string" ? rawText.replace(/\(\s*\(([^()]*)\)\s*\)/g, "($1)") : rawText;
     // Versão personalizada: a frase de parada ("fim do ditado") não vai para o laudo.
     if (voiceStop && typeof text === "string") text = stripStopPhrase(text, voiceStopPhrase);
+    // Linhas em branco que chegam prontas (a limpeza com IA às vezes troca o
+    // "nova linha" ditado por um parágrafo) viram uma quebra só. Linha em branco
+    // só quando se dita "novo parágrafo" ou a regra pede.
+    if (typeof text === "string") text = text.replace(/[ \t]*\r?\n(?:[ \t]*\r?\n)+[ \t]*/g, "\n");
     // Versão personalizada: "apagar a última frase", "corrigir X para Y"…
     if (voiceCommands && typeof text === "string") {
       text = applyLineBreaks(applyVoiceCommands(text).text).text;
