@@ -367,6 +367,7 @@ export default function FormattingRulesView() {
             <li>"Apagar a última frase" (ou "apagar a frase anterior")</li>
             <li>"Apagar a última palavra"</li>
             <li>"Corrigir fígado para baço" (ou "trocar leve por moderada")</li>
+            <li>"Nova linha" (ou "pular linha") e "novo parágrafo", em qualquer ponto da frase</li>
           </ul>
         </div>
         <Toggle

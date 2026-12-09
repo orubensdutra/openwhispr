@@ -71,7 +71,7 @@ function parseTableBody(body) {
   const marked = markKeywords(body.trim());
   // Ponto final seguido de espaço (ou no fim) também fecha a linha.
   const rowsText = marked
-    .split(new RegExp(`${ROW_MARK}|\\.(?=\\s|$)`))
+    .split(new RegExp(`${ROW_MARK}|\\n|\\.(?=\\s|$)`))
     .map((r) => r.trim())
     .filter(Boolean);
   let header = null;

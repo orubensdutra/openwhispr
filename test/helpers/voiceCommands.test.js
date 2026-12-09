@@ -62,3 +62,27 @@ test("no fluxo completo, corrige antes das medidas e das regras", () => {
   store.save({ ...store.load(), voiceCommands: false });
   assert.match(store.format("A. Apagar a última frase. B.").text, /Apagar/);
 });
+
+test("nova linha e novo parágrafo viram quebras", () => {
+  const { applyLineBreaks } = require("../../src/helpers/voiceCommands.js");
+  assert.equal(
+    applyLineBreaks("Três fragmentos. Nova linha. Dois blocos.").text,
+    "Três fragmentos.\nDois blocos."
+  );
+  assert.equal(
+    applyLineBreaks("fragmentos, nova linha dois blocos").text,
+    "fragmentos\nDois blocos"
+  );
+  assert.equal(applyLineBreaks("Primeiro. Novo parágrafo. Segundo.").text, "Primeiro.\n\nSegundo.");
+  assert.equal(applyLineBreaks("texto pular linha outro").text, "texto\nOutro");
+  assert.equal(applyLineBreaks("a linha nova").text, "a linha nova");
+});
+
+test("nova linha dentro de tabela separa as linhas da tabela", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nl-"));
+  const store = FormattingRulesStore.forUserData(dir);
+  const r = store.format(
+    "Tabela. Cabeçalho: a, b. Um, dois nova linha três, quatro. Fim da tabela."
+  );
+  assert.equal(r.text, "A\tB\nUm\tDois\nTrês\tQuatro");
+});

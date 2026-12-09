@@ -11,7 +11,7 @@ const fs = require("fs");
 const path = require("path");
 const { convertMeasures } = require("./measures");
 const { DEFAULT_STOP_PHRASE, stripStopPhrase } = require("./voiceStop");
-const { applyVoiceCommands } = require("./voiceCommands");
+const { applyVoiceCommands, applyLineBreaks } = require("./voiceCommands");
 const {
   splitDictatedTables,
   tableToHtml,
@@ -441,7 +441,9 @@ class FormattingRulesStore {
     // Versão personalizada: a frase de parada ("fim do ditado") não vai para o laudo.
     if (voiceStop && typeof text === "string") text = stripStopPhrase(text, voiceStopPhrase);
     // Versão personalizada: "apagar a última frase", "corrigir X para Y"…
-    if (voiceCommands && typeof text === "string") text = applyVoiceCommands(text).text;
+    if (voiceCommands && typeof text === "string") {
+      text = applyLineBreaks(applyVoiceCommands(text).text).text;
+    }
     // Versão personalizada: medidas ditadas ("um por zero vírgula um
     // centímetro" → "1,0 x 0,1 cm") antes das regras de formatação.
     const converted = measures ? convertMeasures(text) : { text, converted: 0 };

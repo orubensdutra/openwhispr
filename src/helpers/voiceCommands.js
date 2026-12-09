@@ -142,4 +142,32 @@ function applyVoiceCommands(input) {
   return { text, applied };
 }
 
-module.exports = { applyVoiceCommands };
+// "nova linha" / "próxima linha" / "pular linha" → quebra de linha;
+// "novo parágrafo" / "próximo parágrafo" → linha em branco.
+const LINE_BREAK_RE =
+  /[,;:]?[ \t]*(?<![\p{L}\p{N}])(?:(?<para>(?:novo|proximo)\s+paragrafo)|(?:nova|proxima)\s+linha|pul(?:ar|a|e)\s+(?:uma\s+)?linha)(?![\p{L}\p{N}])[\s.,;:!]*/gu;
+
+function applyLineBreaks(input) {
+  const text = typeof input === "string" ? input.normalize("NFC") : "";
+  if (!text) return { text, applied: 0 };
+  const folded = foldKeepLength(text);
+  let out = "";
+  let cursor = 0;
+  let applied = 0;
+  LINE_BREAK_RE.lastIndex = 0;
+  let m;
+  while ((m = LINE_BREAK_RE.exec(folded)) !== null) {
+    out += text.slice(cursor, m.index).replace(/[ \t]+$/u, "") + (m.groups.para ? "\n\n" : "\n");
+    cursor = m.index + m[0].length;
+    applied++;
+  }
+  if (!applied) return { text, applied: 0 };
+  out += text.slice(cursor);
+  // Cada linha nova começa com maiúscula; quebras no começo do texto saem.
+  out = out
+    .replace(/(\n)(\p{Ll})/gu, (_m, nl, ch) => nl + ch.toLocaleUpperCase("pt-BR"))
+    .replace(/^\n+/u, "");
+  return { text: out, applied };
+}
+
+module.exports = { applyVoiceCommands, applyLineBreaks };
