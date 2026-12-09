@@ -163,3 +163,10 @@ test("depois de um título, texto que começa por número não ganha maiúscula"
   const r = applyFormattingRules("Macroscopia: 3 fragmentos.", rules);
   assert.equal(r.text, "MACROSCOPIA:\n3 fragmentos.");
 });
+
+test("parênteses dobrados por trecho ficam simples", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "par-"));
+  const store = FormattingRulesStore.forUserData(dir);
+  assert.equal(store.format("Positivo ((+/+++)) em ( (+) ).").text, "Positivo (+/+++) em (+).");
+  assert.equal(store.format("Positivo (+/+++).").text, "Positivo (+/+++).");
+});

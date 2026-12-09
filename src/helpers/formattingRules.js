@@ -410,8 +410,12 @@ class FormattingRulesStore {
     return value;
   }
 
-  format(text) {
+  format(rawText) {
     const { enabled, measures, tables, rules } = this.load();
+    // Versão personalizada: um trecho com parênteses ditado onde o ditado já
+    // pôs parênteses sai dobrado — "(uma cruz)" vira "((+/+++))". Junta em um só.
+    const text =
+      typeof rawText === "string" ? rawText.replace(/\(\s*\(([^()]*)\)\s*\)/g, "($1)") : rawText;
     // Versão personalizada: medidas ditadas ("um por zero vírgula um
     // centímetro" → "1,0 x 0,1 cm") antes das regras de formatação.
     const converted = measures ? convertMeasures(text) : { text, converted: 0 };
