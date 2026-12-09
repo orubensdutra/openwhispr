@@ -142,6 +142,32 @@ function FormatButtons({
   );
 }
 
+function BreaksSelect({
+  value,
+  onChange,
+  label,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  label: string;
+}) {
+  return (
+    <select
+      aria-label={label}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className="h-8 rounded-md border border-border bg-transparent px-2 text-sm"
+    >
+      <option value="">Padrão</option>
+      {[0, 1, 2, 3, 4, 5].map((n) => (
+        <option key={n} value={String(n)}>
+          {n}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 function rulePreview(rule: FormattingRule) {
   const text = rule.upper ? rule.phrase.toLocaleUpperCase("pt-BR") : rule.phrase;
   return (
@@ -173,6 +199,8 @@ export default function FormattingRulesView() {
   const [bodyStyle, setBodyStyle] = useState<FormattingStyle>({ ...EMPTY_STYLE });
   const [onlyAfter, setOnlyAfter] = useState("");
   const [sameLine, setSameLine] = useState(false);
+  const [breaksBefore, setBreaksBefore] = useState("");
+  const [breaksAfter, setBreaksAfter] = useState("");
   const [filter, setFilter] = useState("");
   const [importOpen, setImportOpen] = useState(false);
   const [importText, setImportText] = useState("");
@@ -213,7 +241,7 @@ export default function FormattingRulesView() {
     const trimmed = phrase.trim();
     if (!trimmed) return;
     const body = useBody && hasStyle(bodyStyle) ? bodyStyle : null;
-    if (!hasStyle(formats) && !body) {
+    if (!hasStyle(formats) && !body && breaksBefore === "" && breaksAfter === "") {
       flash("Escolha pelo menos um formato.");
       return;
     }
@@ -223,6 +251,8 @@ export default function FormattingRulesView() {
       body,
       onlyAfter: onlyAfter.trim(),
       sameLine: sameLine && Boolean(formats.align),
+      breaksBefore: breaksBefore === "" ? null : Number(breaksBefore),
+      breaksAfter: breaksAfter === "" ? null : Number(breaksAfter),
     };
     const key = trimmed.toLocaleLowerCase("pt-BR");
     const index = state.rules.findIndex((r) => r.phrase.toLocaleLowerCase("pt-BR") === key);
@@ -241,6 +271,8 @@ export default function FormattingRulesView() {
     setBodyStyle({ ...EMPTY_STYLE });
     setOnlyAfter("");
     setSameLine(false);
+    setBreaksBefore("");
+    setBreaksAfter("");
   };
 
   const editRule = (rule: FormattingRule) => {
@@ -256,6 +288,8 @@ export default function FormattingRulesView() {
     setBodyStyle(rule.body ? { ...rule.body } : { ...EMPTY_STYLE });
     setOnlyAfter(rule.onlyAfter);
     setSameLine(rule.sameLine);
+    setBreaksBefore(rule.breaksBefore == null ? "" : String(rule.breaksBefore));
+    setBreaksAfter(rule.breaksAfter == null ? "" : String(rule.breaksAfter));
   };
 
   const removeRule = async (index: number) => {
@@ -485,6 +519,24 @@ export default function FormattingRulesView() {
           </div>
         )}
         <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-muted-foreground">Quebras de linha antes:</span>
+          <BreaksSelect
+            value={breaksBefore}
+            onChange={setBreaksBefore}
+            label="Quebras de linha antes"
+          />
+          <span className="ml-2 text-xs text-muted-foreground">depois:</span>
+          <BreaksSelect
+            value={breaksAfter}
+            onChange={setBreaksAfter}
+            label="Quebras de linha depois"
+          />
+        </div>
+        <p className="text-xs text-muted-foreground">
+          1 quebra = o texto continua na linha de baixo; 2 = deixa uma linha em branco. "Padrão"
+          mantém o comportamento de sempre.
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-muted-foreground">Só vale depois do trecho:</span>
           <Input
             value={onlyAfter}
@@ -547,6 +599,8 @@ export default function FormattingRulesView() {
                     describeStyle(rule) + (rule.sameLine ? ", mesma linha" : ""),
                     rule.body ? `depois: ${describeStyle(rule.body)}` : "",
                     rule.onlyAfter ? `só depois de: ${rule.onlyAfter}` : "",
+                    rule.breaksBefore != null ? `quebras antes: ${rule.breaksBefore}` : "",
+                    rule.breaksAfter != null ? `quebras depois: ${rule.breaksAfter}` : "",
                   ]
                     .filter(Boolean)
                     .join(" · ")}
@@ -598,8 +652,8 @@ export default function FormattingRulesView() {
             <DialogDescription>
               Uma regra por linha, partes separadas por |. Primeiro o trecho, depois os formatos
               (maiúsculo, negrito, itálico, sublinhado, esquerda, centralizado, direita, mesma
-              linha). Opcional: "depois: ..." para o texto seguinte e "só depois de: ..." para
-              exigir outro trecho antes.
+              linha). Opcional: "depois: ..." para o texto seguinte, "só depois de: ..." para exigir
+              outro trecho antes e "quebras antes: 2" / "quebras depois: 1" para as linhas.
             </DialogDescription>
           </DialogHeader>
           <Textarea

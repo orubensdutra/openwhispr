@@ -83,6 +83,14 @@ function styleIsEmpty(style) {
   return !style || (!FORMATS.some((k) => style[k]) && !style.align);
 }
 
+// Quantas quebras de linha antes/depois do trecho (0 a 5); null = o padrão.
+const MAX_BREAKS = 5;
+function cleanBreaks(value) {
+  const n = typeof value === "string" ? Number(value.trim()) : value;
+  if (n === null || n === undefined || value === "" || !Number.isInteger(n)) return null;
+  return Math.max(0, Math.min(MAX_BREAKS, n));
+}
+
 function sanitizeRule(rule) {
   if (!rule || typeof rule !== "object") return null;
   const phrase = typeof rule.phrase === "string" ? rule.phrase.trim() : "";
@@ -90,10 +98,12 @@ function sanitizeRule(rule) {
   const head = sanitizeStyle(rule);
   const body =
     rule.body && !styleIsEmpty(sanitizeStyle(rule.body)) ? sanitizeStyle(rule.body) : null;
-  if (styleIsEmpty(head) && !body) return null;
+  const breaksBefore = cleanBreaks(rule.breaksBefore);
+  const breaksAfter = cleanBreaks(rule.breaksAfter);
+  if (styleIsEmpty(head) && !body && breaksBefore === null && breaksAfter === null) return null;
   const onlyAfter = typeof rule.onlyAfter === "string" ? rule.onlyAfter.trim() : "";
   const sameLine = rule.sameLine === true && Boolean(head.align);
-  return { phrase, ...head, body, onlyAfter, sameLine };
+  return { phrase, ...head, body, onlyAfter, sameLine, breaksBefore, breaksAfter };
 }
 
 function sanitizeRules(rules) {
@@ -123,6 +133,15 @@ function parseStyleWords(text, unknown) {
   return style;
 }
 
+const BREAK_LABELS = {
+  quebrasdepois: "breaksAfter",
+  quebradepois: "breaksAfter",
+  linhasdepois: "breaksAfter",
+  quebrasantes: "breaksBefore",
+  quebraantes: "breaksBefore",
+  linhasantes: "breaksBefore",
+};
+
 // Importação em lista: uma regra por linha, partes separadas por "|".
 //   MACROSCOPIA | maiúsculo, negrito, centralizado
 //   CONCLUSÃO | maiúsculo, negrito, centralizado | depois: maiúsculo, negrito, esquerda
@@ -149,6 +168,10 @@ function parseRulesText(text) {
         rule.body = parseStyleWords(m[2], unknown);
       } else if (m && (label === "sodepoisde" || label === "apenasdepoisde" || label === "apos")) {
         rule.onlyAfter = m[2].trim();
+      } else if (m && BREAK_LABELS[label]) {
+        const n = parseInt(m[2], 10);
+        if (Number.isInteger(n)) rule[BREAK_LABELS[label]] = n;
+        else unknown.push(m[2].trim() || label);
       } else {
         Object.assign(rule, parseStyleWords(part, unknown));
       }
@@ -197,6 +220,8 @@ function rulesToText(rules) {
       if (head) parts.push(rule.sameLine ? `${head}, mesma linha` : head);
       if (rule.body) parts.push(`depois: ${describeStyle(rule.body)}`);
       if (rule.onlyAfter) parts.push(`só depois de: ${rule.onlyAfter}`);
+      if (rule.breaksBefore !== null) parts.push(`quebras antes: ${rule.breaksBefore}`);
+      if (rule.breaksAfter !== null) parts.push(`quebras depois: ${rule.breaksAfter}`);
       return parts.join(" | ");
     })
     .join("\n");
@@ -312,6 +337,21 @@ function applyFormattingRules(input, rules) {
     if (current.runs.length) paragraphs.push(current);
     current = { align: nextAlign || "", runs: [] };
   };
+  const trimCurrentEnd = () => {
+    const last = current.runs[current.runs.length - 1];
+    if (last) last.text = last.text.replace(/\s+$/, "");
+  };
+  const hasContent = () => paragraphs.length > 0 || current.runs.some((r) => r.text.trim() !== "");
+  const pushEmptyLines = (n) => {
+    for (let k = 0; k < n; k++) paragraphs.push({ align: "", runs: [] });
+  };
+  // Pontuação logo depois do trecho (":" ou ".") vai junto com ele, e os
+  // espaços até o texto seguinte saem.
+  const absorbTail = (end) => {
+    const tail = /^\s*[:.\-–—]?/.exec(text.slice(end))[0];
+    const spaces = /^\s*/.exec(text.slice(end + tail.length))[0];
+    return { punct: tail.trim(), next: end + tail.length + spaces.length };
+  };
 
   let cursor = 0;
   for (const { start, end, rule } of matches) {
@@ -322,24 +362,48 @@ function applyFormattingRules(input, rules) {
     if (isBlock && rule.align) {
       // Título em parágrafo próprio: leva a pontuação logo depois (":" ou ".") e
       // descarta espaços até o texto seguinte.
-      const tail = /^\s*[:.\-–—]?/.exec(text.slice(end))[0];
-      piece += tail.trim();
-      headEnd = end + tail.length;
-      const spaces = /^\s*/.exec(text.slice(headEnd))[0];
-      headEnd += spaces.length;
+      const tail = absorbTail(end);
+      piece += tail.punct;
+      headEnd = tail.next;
       // Texto antes do título fica no parágrafo anterior, sem espaço sobrando no fim.
-      const last = current.runs[current.runs.length - 1];
-      if (last) last.text = last.text.replace(/\s+$/, "");
+      trimCurrentEnd();
+      const hadContent = hasContent();
       closeParagraph(rule.align);
+      // "quebras antes": o título já começa em linha nova; o resto são linhas em branco.
+      if (hadContent) pushEmptyLines(Math.max(1, rule.breaksBefore ?? 1) - 1);
       const headStyle = mergeStyles(rule, null);
       current.runs.push({ text: casePiece(piece, rule), style: headStyle });
-      if (rule.sameLine) {
+      const after = rule.breaksAfter ?? (rule.sameLine ? 0 : 1);
+      if (after === 0) {
         current.runs.push({ text: " ", style: {} });
       } else {
         closeParagraph(rule.body?.align || "");
+        pushEmptyLines(after - 1);
       }
       capitalizeNext = true;
       bodyStyle = rule.body ? sanitizeStyle(rule.body) : null;
+    } else if (rule.breaksBefore || rule.breaksAfter) {
+      // Trecho no meio do texto com quebras de linha antes e/ou depois.
+      const style = mergeStyles(bodyStyle, rule);
+      if (rule.breaksBefore && hasContent()) {
+        trimCurrentEnd();
+        paragraphs.push(current);
+        pushEmptyLines(rule.breaksBefore - 1);
+        current = { align: current.align, runs: [] };
+      }
+      if (rule.breaksAfter) {
+        const tail = absorbTail(end);
+        piece += tail.punct;
+        headEnd = tail.next;
+      }
+      current.runs.push({ text: casePiece(piece, style.upper ? style : null), style });
+      if (rule.body) bodyStyle = sanitizeStyle(rule.body);
+      if (rule.breaksAfter) {
+        paragraphs.push(current);
+        pushEmptyLines(rule.breaksAfter - 1);
+        current = { align: rule.body?.align || "", runs: [] };
+        capitalizeNext = true;
+      }
     } else {
       // Trecho dentro do texto: soma a formatação do trecho à do texto em volta.
       const style = mergeStyles(bodyStyle, rule);

@@ -1881,7 +1881,13 @@ declare global {
       }>;
       previewFormattingRules?: (
         text: string
-      ) => Promise<{ text: string; html: string | null; matched: number; measures?: number; tables?: number }>;
+      ) => Promise<{
+        text: string;
+        html: string | null;
+        matched: number;
+        measures?: number;
+        tables?: number;
+      }>;
       pasteText: (
         text: string,
         options?: {
@@ -4848,6 +4854,9 @@ export interface FormattingRule extends FormattingStyle {
   onlyAfter: string;
   /** Título alinhado que fica na mesma linha do texto seguinte. */
   sameLine: boolean;
+  /** Quebras de linha antes/depois do trecho (0 a 5); null = o padrão. */
+  breaksBefore?: number | null;
+  breaksAfter?: number | null;
 }
 
 export interface FormattingRulesState {

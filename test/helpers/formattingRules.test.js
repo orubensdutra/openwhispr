@@ -86,6 +86,8 @@ test("importação em lista", () => {
     body: null,
     onlyAfter: "",
     sameLine: false,
+    breaksBefore: null,
+    breaksAfter: null,
   });
   assert.equal(rules[2].bold && rules[2].italic, true);
   assert.equal(errors.length, 2);
@@ -177,4 +179,45 @@ test("parênteses dobrados por trecho ficam simples", () => {
   const store = FormattingRulesStore.forUserData(dir);
   assert.equal(store.format("Positivo ((+/+++)) em ( (+) ).").text, "Positivo (+/+++) em (+).");
   assert.equal(store.format("Positivo (+/+++).").text, "Positivo (+/+++).");
+});
+
+test("quebras de linha antes e depois do trecho", () => {
+  const { rules, errors } = parseRulesText(
+    [
+      "macroscopia | maiúsculo, negrito, centralizado | quebras antes: 2 | quebras depois: 2",
+      "conclusão | maiúsculo, negrito | quebras antes: 2 | quebras depois: 1",
+      "nota | negrito | quebras antes: 1",
+    ].join("\n")
+  );
+  assert.deepEqual(errors, []);
+  const r = applyFormattingRules(
+    "Material: biópsia. Macroscopia: três fragmentos. Conclusão: gastrite. Nota: correlacionar.",
+    rules
+  );
+  assert.equal(
+    r.text,
+    "Material: biópsia.\n\nMACROSCOPIA:\n\nTrês fragmentos.\n\nCONCLUSÃO:\nGastrite.\nNota: correlacionar."
+  );
+  assert.match(
+    r.html,
+    /<p style="margin:0"><br><\/p><p style="text-align:center;margin:0"><b>MACROSCOPIA:<\/b>/
+  );
+  assert.deepEqual(parseRulesText(rulesToText(rules)).rules, rules);
+});
+
+test("título alinhado com quebras depois: 0 fica na mesma linha; padrão não muda", () => {
+  const a = applyFormattingRules("Macroscopia: um fragmento.", [
+    { phrase: "macroscopia", bold: true, align: "left", breaksAfter: 0 },
+  ]);
+  assert.equal(a.text, "Macroscopia: Um fragmento.");
+  const b = applyFormattingRules("Texto. Macroscopia: um fragmento.", [
+    { phrase: "macroscopia", bold: true, align: "left" },
+  ]);
+  assert.equal(b.text, "Texto.\nMacroscopia:\nUm fragmento.");
+});
+
+test("só quebras, sem formato, também vale como regra", () => {
+  const { rules } = parseRulesText("microscopia | quebras antes: 2");
+  assert.equal(rules.length, 1);
+  assert.equal(applyFormattingRules("A. Microscopia: b.", rules).text, "A.\n\nMicroscopia: b.");
 });
