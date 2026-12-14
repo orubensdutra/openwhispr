@@ -10,6 +10,7 @@
 const fs = require("fs");
 const path = require("path");
 const { convertMeasures } = require("./measures");
+const { joinIdentifiers } = require("./identifiers");
 const { DEFAULT_STOP_PHRASE, stripStopPhrase } = require("./voiceStop");
 const { applyVoiceCommands, applyLineBreaks } = require("./voiceCommands");
 const {
@@ -502,6 +503,7 @@ class FormattingRulesStore {
         tables: raw.tables !== false,
         voiceStop: raw.voiceStop === true,
         voiceCommands: raw.voiceCommands !== false,
+        identifiers: raw.identifiers !== false,
         voiceStopPhrase: cleanStopPhrase(raw.voiceStopPhrase),
         rules: sanitizeRules(raw.rules),
       };
@@ -513,6 +515,7 @@ class FormattingRulesStore {
         voiceStop: false,
         voiceStopPhrase: DEFAULT_STOP_PHRASE,
         voiceCommands: true,
+        identifiers: true,
         rules: [],
       };
     }
@@ -526,6 +529,7 @@ class FormattingRulesStore {
       tables: next?.tables !== false,
       voiceStop: next?.voiceStop === true,
       voiceCommands: next?.voiceCommands !== false,
+      identifiers: next?.identifiers !== false,
       voiceStopPhrase: cleanStopPhrase(next?.voiceStopPhrase),
       rules: sanitizeRules(next?.rules),
     };
@@ -538,8 +542,16 @@ class FormattingRulesStore {
   }
 
   format(rawText) {
-    const { enabled, measures, tables, voiceStop, voiceStopPhrase, voiceCommands, rules } =
-      this.load();
+    const {
+      enabled,
+      measures,
+      tables,
+      voiceStop,
+      voiceStopPhrase,
+      voiceCommands,
+      identifiers,
+      rules,
+    } = this.load();
     // Versão personalizada: um trecho com parênteses ditado onde o ditado já
     // pôs parênteses sai dobrado — "(uma cruz)" vira "((+/+++))". Junta em um só.
     let text =
@@ -556,6 +568,9 @@ class FormattingRulesStore {
     }
     // Versão personalizada: medidas ditadas ("um por zero vírgula um
     // centímetro" → "1,0 x 0,1 cm") antes das regras de formatação.
+    // Números de frasco e identificadores ditados em grupos ficam "corridos"
+    // ("244-94-13" → "2449413") antes da conversão de medidas.
+    if (identifiers && typeof text === "string") text = joinIdentifiers(text).text;
     const converted = measures ? convertMeasures(text) : { text, converted: 0 };
     const extra = { measures: converted.converted, tables: 0 };
     const segments = tables ? splitDictatedTables(converted.text) : null;

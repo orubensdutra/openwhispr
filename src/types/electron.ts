@@ -4870,5 +4870,7 @@ export interface FormattingRulesState {
   voiceStopPhrase?: string;
   /** Correções por voz no mesmo ditado ("apagar a última frase", "corrigir X para Y"). */
   voiceCommands?: boolean;
+  /** Junta números de frasco/identificadores ditados em grupos ("244-94-13" → "2449413"). */
+  identifiers?: boolean;
   rules: FormattingRule[];
 }

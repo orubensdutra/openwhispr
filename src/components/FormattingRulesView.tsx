@@ -190,6 +190,7 @@ export default function FormattingRulesView() {
     enabled: true,
     measures: true,
     tables: true,
+    identifiers: true,
     rules: [],
   });
   const [loaded, setLoaded] = useState(false);
@@ -451,6 +452,22 @@ export default function FormattingRulesView() {
             className="h-8 max-w-[240px]"
           />
         </div>
+      </div>
+
+      <div className={cn(CARD_SURFACE_CLASS, "flex items-start justify-between gap-4 p-4")}>
+        <div>
+          <div className="text-sm font-medium">Números de frasco e identificadores corridos</div>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Números ditados em grupos ficam juntos: "244-94-13" ou "244.14.13" saem como 2449413, e
+            "RL-14-13" como RL1413. Decimais com vírgula, medidas, datas com barra e marcadores como
+            Ki-67 ou HER-2 ficam como estão.
+          </p>
+        </div>
+        <Toggle
+          checked={state.identifiers !== false}
+          onChange={(identifiers) => persist({ ...state, identifiers })}
+          ariaLabel="Números de frasco e identificadores corridos"
+        />
       </div>
 
       <div className={cn(CARD_SURFACE_CLASS, "flex items-start justify-between gap-4 p-4")}>

@@ -1,0 +1,46 @@
+// Versão personalizada: números de frasco e identificadores "corridos".
+//
+// O ditado separa números longos em grupos; aqui eles voltam a ficar juntos:
+//   "244-94-13" → "2449413"    "244.14.13" → "2441413"
+//   "RL-14-13"  → "RL1413"     "244 94 13" → "2449413"
+//
+// Para não estragar o resto do laudo:
+// - vírgula nunca junta nada ("0,5 cm", "1,0 x 0,1 cm" ficam);
+// - dois grupos só juntam se somarem 5 dígitos ou mais e o separador for traço
+//   ou ponto ("1.5 cm" e "1.500" ficam; "244-9413" junta);
+// - grupos separados só por espaço precisam ser 3 ou mais, com 5 dígitos ou mais;
+// - com letras na frente, precisam vir pelo menos 2 grupos de números
+//   ("Ki-67", "HER-2" e "CD-20" ficam; "RL-14-13" junta);
+// - barra não é separador, então datas como "12/03/2025" ficam.
+
+const ID_RE =
+  /(?<![\p{L}\p{N}.,\-/])(?<prefix>\p{Lu}{1,4}[-.]?)?(?<groups>\d+(?:(?:-|\.| )\d+)+)(?![\p{L}\p{N}/]|[.,-]\d)/gu;
+
+function shouldJoin(prefix, groupsText) {
+  const groups = groupsText.split(/[-. ]/);
+  const seps = groupsText.match(/[-. ]/g) || [];
+  const onlySpaces = seps.every((s) => s === " ");
+  const digits = groups.join("").length;
+  if (prefix) return groups.length >= 2 && (!onlySpaces || groups.length >= 3);
+  // Só espaços: 3 grupos ou mais e 5 dígitos ou mais ("Lâminas 1 2 3" fica).
+  if (onlySpaces) return groups.length >= 3 && digits >= 5;
+  if (groups.length >= 3) return true;
+  // Dois grupos: só com traço ou ponto, e somando 5 dígitos ou mais.
+  return digits >= 5;
+}
+
+/** Junta os números de identificação ditados em grupos. Devolve { text, joined }. */
+function joinIdentifiers(input) {
+  const text = typeof input === "string" ? input : "";
+  if (!text) return { text, joined: 0 };
+  let joined = 0;
+  const out = text.replace(ID_RE, (match, _p, _g, _offset, _whole, named) => {
+    const prefix = named.prefix ? named.prefix.replace(/[-.]$/, "") : "";
+    if (!shouldJoin(named.prefix || "", named.groups)) return match;
+    joined++;
+    return prefix + named.groups.replace(/[-. ]/g, "");
+  });
+  return { text: out, joined };
+}
+
+module.exports = { joinIdentifiers };
