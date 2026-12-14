@@ -54,7 +54,18 @@ const ALIGN_ALIASES = {
 };
 
 // Palavras de ligação ignoradas na importação ("alinhado à esquerda", "em itálico").
-const FILLER_WORDS = new Set(["alinhado", "alinhada", "a", "em", "e", "o", "texto", "com", "na"]);
+const FILLER_WORDS = new Set([
+  "alinhado",
+  "alinhada",
+  "a",
+  "em",
+  "e",
+  "o",
+  "texto",
+  "com",
+  "na",
+  "so",
+]);
 
 function stripAccents(value) {
   return String(value).normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -103,7 +114,8 @@ function sanitizeRule(rule) {
   if (styleIsEmpty(head) && !body && breaksBefore === null && breaksAfter === null) return null;
   const onlyAfter = typeof rule.onlyAfter === "string" ? rule.onlyAfter.trim() : "";
   const sameLine = rule.sameLine === true && Boolean(head.align);
-  return { phrase, ...head, body, onlyAfter, sameLine, breaksBefore, breaksAfter };
+  const titleWord = rule.titleWord === true;
+  return { phrase, ...head, body, onlyAfter, sameLine, breaksBefore, breaksAfter, titleWord };
 }
 
 function sanitizeRules(rules) {
@@ -128,6 +140,8 @@ function parseStyleWords(text, unknown) {
     if (FORMAT_ALIASES[word]) style[FORMAT_ALIASES[word]] = true;
     else if (ALIGN_ALIASES[word]) style.align = ALIGN_ALIASES[word];
     else if (word === "mesmalinha" || word === "linha" || word === "mesma") style.sameLine = true;
+    // "com título": a regra só vale quando se diz "título" antes do trecho.
+    else if (word === "titulo") style.titleWord = true;
     else if (!FILLER_WORDS.has(word)) unknown.push(word);
   }
   return style;
@@ -220,6 +234,7 @@ function rulesToText(rules) {
       if (head) parts.push(rule.sameLine ? `${head}, mesma linha` : head);
       if (rule.body) parts.push(`depois: ${describeStyle(rule.body)}`);
       if (rule.onlyAfter) parts.push(`só depois de: ${rule.onlyAfter}`);
+      if (rule.titleWord) parts.push("com título");
       if (rule.breaksBefore !== null) parts.push(`quebras antes: ${rule.breaksBefore}`);
       if (rule.breaksAfter !== null) parts.push(`quebras depois: ${rule.breaksAfter}`);
       return parts.join(" | ");
@@ -254,7 +269,12 @@ function findMatches(text, rules) {
   const ordered = [...rules].sort((a, b) => b.phrase.length - a.phrase.length);
   const taken = [];
   for (const rule of ordered) {
-    const re = new RegExp(phrasePattern(rule.phrase), "giu");
+    // "com título": só casa com "título" dito antes ("Título: material"), e a
+    // palavra "título" sai do texto.
+    const pattern = rule.titleWord
+      ? `(?<![\\p{L}\\p{N}])t[ií]tulo[\\s,:.\\-–—]*(${phrasePattern(rule.phrase)})`
+      : phrasePattern(rule.phrase);
+    const re = new RegExp(pattern, "giu");
     let m;
     while ((m = re.exec(text)) !== null) {
       if (m[0].length === 0) {
@@ -263,7 +283,10 @@ function findMatches(text, rules) {
       }
       const start = m.index;
       const end = start + m[0].length;
-      if (!taken.some((t) => start < t.end && end > t.start)) taken.push({ start, end, rule });
+      const pieceStart = rule.titleWord ? end - m[1].length : start;
+      if (!taken.some((t) => start < t.end && end > t.start)) {
+        taken.push({ start, end, pieceStart, rule });
+      }
     }
   }
   taken.sort((a, b) => a.start - b.start);
@@ -354,11 +377,11 @@ function applyFormattingRules(input, rules) {
   };
 
   let cursor = 0;
-  for (const { start, end, rule } of matches) {
+  for (const { start, end, pieceStart, rule } of matches) {
     pushRun(casePiece(text.slice(cursor, start), bodyStyle), bodyStyle || {});
     let headEnd = end;
     const isBlock = Boolean(rule.align || rule.body);
-    let piece = text.slice(start, end);
+    let piece = text.slice(pieceStart ?? start, end);
     if (isBlock && rule.align) {
       // Título em parágrafo próprio: leva a pontuação logo depois (":" ou ".") e
       // descarta espaços até o texto seguinte.

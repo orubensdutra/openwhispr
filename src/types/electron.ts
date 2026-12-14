@@ -1879,9 +1879,7 @@ declare global {
         skipped?: number;
         error?: string | null;
       }>;
-      previewFormattingRules?: (
-        text: string
-      ) => Promise<{
+      previewFormattingRules?: (text: string) => Promise<{
         text: string;
         html: string | null;
         matched: number;
@@ -4857,6 +4855,8 @@ export interface FormattingRule extends FormattingStyle {
   /** Quebras de linha antes/depois do trecho (0 a 5); null = o padrão. */
   breaksBefore?: number | null;
   breaksAfter?: number | null;
+  /** Só vale quando se diz "título" antes do trecho ("título material"). */
+  titleWord?: boolean;
 }
 
 export interface FormattingRulesState {

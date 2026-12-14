@@ -88,6 +88,7 @@ test("importação em lista", () => {
     sameLine: false,
     breaksBefore: null,
     breaksAfter: null,
+    titleWord: false,
   });
   assert.equal(rules[2].bold && rules[2].italic, true);
   assert.equal(errors.length, 2);
@@ -220,4 +221,23 @@ test("só quebras, sem formato, também vale como regra", () => {
   const { rules } = parseRulesText("microscopia | quebras antes: 2");
   assert.equal(rules.length, 1);
   assert.equal(applyFormattingRules("A. Microscopia: b.", rules).text, "A.\n\nMicroscopia: b.");
+});
+
+test("'com título': só vira título quando se diz 'título' antes", () => {
+  const { rules, errors } = parseRulesText(
+    "material | maiúsculo, negrito, esquerda | só com título\nmacroscopia | maiúsculo, negrito, centralizado"
+  );
+  assert.deepEqual(errors, []);
+  assert.equal(rules[0].titleWord, true);
+  const r = applyFormattingRules(
+    "Título material: biópsia de medula óssea. O material enviado está fixado. Macroscopia: um fragmento.",
+    rules
+  );
+  assert.equal(
+    r.text,
+    "MATERIAL:\nBiópsia de medula óssea. O material enviado está fixado.\nMACROSCOPIA:\nUm fragmento."
+  );
+  assert.equal(applyFormattingRules("Material: biópsia.", rules).text, "Material: biópsia.");
+  assert.equal(applyFormattingRules("Título: Material. Pele.", rules).text, "MATERIAL.\nPele.");
+  assert.deepEqual(parseRulesText(rulesToText(rules)).rules, rules);
 });

@@ -199,6 +199,7 @@ export default function FormattingRulesView() {
   const [bodyStyle, setBodyStyle] = useState<FormattingStyle>({ ...EMPTY_STYLE });
   const [onlyAfter, setOnlyAfter] = useState("");
   const [sameLine, setSameLine] = useState(false);
+  const [titleWord, setTitleWord] = useState(false);
   const [breaksBefore, setBreaksBefore] = useState("");
   const [breaksAfter, setBreaksAfter] = useState("");
   const [filter, setFilter] = useState("");
@@ -251,6 +252,7 @@ export default function FormattingRulesView() {
       body,
       onlyAfter: onlyAfter.trim(),
       sameLine: sameLine && Boolean(formats.align),
+      titleWord,
       breaksBefore: breaksBefore === "" ? null : Number(breaksBefore),
       breaksAfter: breaksAfter === "" ? null : Number(breaksAfter),
     };
@@ -273,6 +275,7 @@ export default function FormattingRulesView() {
     setSameLine(false);
     setBreaksBefore("");
     setBreaksAfter("");
+    setTitleWord(false);
   };
 
   const editRule = (rule: FormattingRule) => {
@@ -288,6 +291,7 @@ export default function FormattingRulesView() {
     setBodyStyle(rule.body ? { ...rule.body } : { ...EMPTY_STYLE });
     setOnlyAfter(rule.onlyAfter);
     setSameLine(rule.sameLine);
+    setTitleWord(rule.titleWord === true);
     setBreaksBefore(rule.breaksBefore == null ? "" : String(rule.breaksBefore));
     setBreaksAfter(rule.breaksAfter == null ? "" : String(rule.breaksAfter));
   };
@@ -502,6 +506,9 @@ export default function FormattingRulesView() {
         <p className="text-xs text-muted-foreground">
           Com uma posição escolhida, o trecho vira um título em linha própria.
         </p>
+        <Checkbox checked={titleWord} onChange={setTitleWord}>
+          Só quando eu disser "título" antes (ex.: "título material")
+        </Checkbox>
         <Checkbox checked={useBody} onChange={setUseBody}>
           Formatar também o texto que vem depois (até o próximo título)
         </Checkbox>
@@ -599,6 +606,7 @@ export default function FormattingRulesView() {
                     describeStyle(rule) + (rule.sameLine ? ", mesma linha" : ""),
                     rule.body ? `depois: ${describeStyle(rule.body)}` : "",
                     rule.onlyAfter ? `só depois de: ${rule.onlyAfter}` : "",
+                    rule.titleWord ? "com título" : "",
                     rule.breaksBefore != null ? `quebras antes: ${rule.breaksBefore}` : "",
                     rule.breaksAfter != null ? `quebras depois: ${rule.breaksAfter}` : "",
                   ]
@@ -653,7 +661,8 @@ export default function FormattingRulesView() {
               Uma regra por linha, partes separadas por |. Primeiro o trecho, depois os formatos
               (maiúsculo, negrito, itálico, sublinhado, esquerda, centralizado, direita, mesma
               linha). Opcional: "depois: ..." para o texto seguinte, "só depois de: ..." para exigir
-              outro trecho antes e "quebras antes: 2" / "quebras depois: 1" para as linhas.
+              outro trecho antes, "quebras antes: 2" / "quebras depois: 1" para as linhas e "com
+              título" para valer só quando se diz "título" antes do trecho.
             </DialogDescription>
           </DialogHeader>
           <Textarea
