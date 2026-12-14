@@ -144,8 +144,18 @@ function applyVoiceCommands(input) {
 
 // "nova linha" / "próxima linha" / "pular linha" → quebra de linha;
 // "novo parágrafo" / "próximo parágrafo" → linha em branco.
-const LINE_BREAK_RE =
-  /[,;:]?[ \t]*(?<![\p{L}\p{N}])(?:(?<para>(?:novo|proximo)\s+paragrafo)|(?:nova|proxima)\s+linha|pul(?:ar|a|e)\s+(?:uma\s+)?linha)(?![\p{L}\p{N}])[\s.,;:!]*/gu;
+// Aceita o que o ditado costuma escrever: "Nova linha", "Nova-linha",
+// "Novalinha", "Nova, linha" e, como frase sozinha, "Nova Lima" (o reconhecimento
+// às vezes troca pelo nome da cidade).
+const LINE_BREAK_RE = new RegExp(
+  String.raw`[,;:…]?[ \t]*(?<![\p{L}\p{N}])(?:` +
+    String.raw`(?<para>(?:novo|proximo)[\s,\-]*paragrafo)` +
+    String.raw`|(?:nova|proxima)[\s,\-]*linha` +
+    String.raw`|pul(?:ar|a|e)\s+(?:uma\s+)?linha` +
+    String.raw`|(?<=^|[.!?…]\s*)nova\s+lima(?=\s*(?:[.!?,;:…]|$))` +
+    String.raw`)(?![\p{L}\p{N}])[\s.,;:!…]*`,
+  "gu"
+);
 
 function applyLineBreaks(input) {
   const text = typeof input === "string" ? input.normalize("NFC") : "";
@@ -163,10 +173,9 @@ function applyLineBreaks(input) {
   }
   if (!applied) return { text, applied: 0 };
   out += text.slice(cursor);
-  // Cada linha nova começa com maiúscula; quebras no começo do texto saem.
-  out = out
-    .replace(/(\n)(\p{Ll})/gu, (_m, nl, ch) => nl + ch.toLocaleUpperCase("pt-BR"))
-    .replace(/^\n+/u, "");
+  // Cada linha nova começa com maiúscula. Uma quebra no começo fica: "Nova
+  // linha" no início do ditado pula para baixo do texto que já está no laudo.
+  out = out.replace(/(\n)(\p{Ll})/gu, (_m, nl, ch) => nl + ch.toLocaleUpperCase("pt-BR"));
   return { text: out, applied };
 }
 

@@ -113,3 +113,23 @@ test("linha em branco que chega pronta vira uma quebra só", () => {
   assert.equal(r.text, "MICROSCOPIA:\nNormais.\nA pesquisa positiva.\nOutra.");
   assert.match(r.html, /<p style="margin:0">Normais\.<br>A pesquisa positiva\.<br>Outra\.<\/p>/);
 });
+
+test("'nova linha' no começo do ditado pula para baixo do texto que já está no laudo", () => {
+  const { applyLineBreaks } = require("../../src/helpers/voiceCommands.js");
+  assert.equal(applyLineBreaks("Nova linha. A pesquisa positiva.").text, "\nA pesquisa positiva.");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nl0-"));
+  const store = FormattingRulesStore.forUserData(dir);
+  assert.equal(store.format("Nova linha. A pesquisa.").html, "<span><br>A pesquisa.</span>");
+});
+
+test("variações que o ditado escreve para 'nova linha'", () => {
+  const { applyLineBreaks } = require("../../src/helpers/voiceCommands.js");
+  for (const variant of ["Nova-linha.", "Novalinha.", "Nova, linha.", "Nova Lima."]) {
+    assert.equal(applyLineBreaks(`Normais. ${variant} A pesquisa.`).text, "Normais.\nA pesquisa.");
+  }
+  assert.equal(applyLineBreaks("normais… nova linha… a pesquisa").text, "normais\nA pesquisa");
+  assert.equal(
+    applyLineBreaks("paciente de Nova Lima com dor").text,
+    "paciente de Nova Lima com dor"
+  );
+});
