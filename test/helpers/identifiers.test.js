@@ -63,6 +63,10 @@ test("depois do número do frasco vem sempre dois-pontos", () => {
     ["Frasco 12. Pele", "Frasco 12: pele"],
     ["Frasco 123456789012, pele", "Frasco 123456789012: pele"],
     ["Frasco RL2449413 pele", "Frasco RL2449413: pele"],
+    ["Frasco 12-34, pele", "Frasco 1234: pele"],
+    ["Frasco 1.2, pele", "Frasco 12: pele"],
+    ["Frasco RL-1-2 pele", "Frasco RL12: pele"],
+    ["Frasco 24 49 4, pele", "Frasco 24494: pele"],
   ];
   for (const [input, expected] of cases) assert.equal(fixFrascoColon(input).text, expected);
 });

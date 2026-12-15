@@ -46,7 +46,7 @@ function joinIdentifiers(input) {
 // "Frasco 2449413, pele" → "Frasco 2449413: pele". Depois do número do frasco
 // vem sempre dois-pontos: vírgula, ponto ou nada viram ":".
 const FRASCO_RE =
-  /(?<![\p{L}\p{N}])(?<word>frascos?)(?<sep>\s+(?:n[º°o]\.?\s*)?)(?<id>\p{Lu}{0,4}\d+)(?![\p{L}\p{N}])[ \t]*(?:[,.;:]+|(?=\s|$))[ \t]*/giu;
+  /(?<![\p{L}\p{N}])(?<word>frascos?)(?<sep>\s+(?:n[º°o]\.?\s*)?)(?<id>\p{Lu}{0,4}[-.]?\d+(?:[-. ]\d+)*)(?![\p{L}\p{N}])[ \t]*(?:[,.;:]+|(?=\s|$))[ \t]*/giu;
 
 function fixFrascoColon(input) {
   const text = typeof input === "string" ? input : "";
@@ -60,7 +60,9 @@ function fixFrascoColon(input) {
     const rest = text.slice(end);
     // Quebra de linha logo depois: os dois-pontos ficam colados ao número.
     const spacer = rest === "" || /^[\r\n]/.test(rest) ? "" : " ";
-    return `${named.word}${named.sep}${named.id}:${spacer}`;
+    // Logo depois de "Frasco", o número sempre fica corrido, de qualquer tamanho.
+    const id = named.id.replace(/[-. ]/g, "");
+    return `${named.word}${named.sep}${id}:${spacer}`;
   });
   // Depois dos dois-pontos o texto continua a frase: "Frasco 1. Pele" → "Frasco
   // 1: pele" (siglas como "HE" ficam).
