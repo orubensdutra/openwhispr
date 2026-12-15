@@ -1873,6 +1873,7 @@ declare global {
       exportSnippetsFile?: (
         snippets: Array<{ trigger: string; replacement: string }>
       ) => Promise<{ success: boolean; canceled?: boolean; error?: string }>;
+      applyVoiceBeforeCleanup?: (text: string) => Promise<string>;
       importSnippetsFile?: () => Promise<{
         canceled?: boolean;
         snippets?: Array<{ trigger: string; replacement: string }>;

@@ -1542,6 +1542,18 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
 
   // Managed enterprise STT outranks the local lane, so the local engine never
   // sees this recording, and its refusal must not stop the enterprise route.
+  async _applyVoiceBeforeCleanup(text) {
+    try {
+      const result = await Promise.race([
+        window.electronAPI?.applyVoiceBeforeCleanup?.(text),
+        new Promise((resolve) => setTimeout(() => resolve(null), 500)),
+      ]);
+      return typeof result === "string" ? result : text;
+    } catch {
+      return text;
+    }
+  }
+
   // Versão personalizada: "fim do ditado" encerra o ditado. Precisa da prévia
   // local rodando (mesmo escondida) para ouvir a frase.
   async _voiceStopEnabled() {
@@ -3622,7 +3634,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
     wasCancelled = neverCancelled,
     { cleanedText } = {}
   ) {
-    const normalizedText = typeof text === "string" ? text.trim() : "";
+    let normalizedText = typeof text === "string" ? text.trim() : "";
 
     if (!normalizedText) {
       logger.logReasoning("TRANSCRIPTION_EMPTY_SKIPPING_REASONING", {
@@ -3632,6 +3644,13 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
       return normalizedText;
     }
     if (wasCancelled()) return normalizedText;
+
+    // Versão personalizada: correções por voz e "nova linha" antes da limpeza
+    // com IA, para ela já receber o texto pronto e não apagar os comandos.
+    if (!this.voiceAgentRequested && !this.translationRequested) {
+      normalizedText = await this._applyVoiceBeforeCleanup(normalizedText);
+      if (!normalizedText) return normalizedText;
+    }
 
     logger.logReasoning("TRANSCRIPTION_RECEIVED", {
       source,

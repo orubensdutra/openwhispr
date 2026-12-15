@@ -133,3 +133,26 @@ test("variações que o ditado escreve para 'nova linha'", () => {
     "paciente de Nova Lima com dor"
   );
 });
+
+test("antes da limpeza: corrige, quebra 'nova linha' e deixa o resto para colar", () => {
+  const { applyBeforeCleanup } = require("../../src/helpers/voiceCommands.js");
+  assert.equal(
+    applyBeforeCleanup(
+      "Nova linha. Fígado normal. Corrigir fígado para baço. Nova linha. Novo parágrafo. Fim. Fim do ditado.",
+      { voiceCommands: true, voiceStop: true, stopPhrase: "fim do ditado" }
+    ),
+    "Nova linha. Baço normal.\nNovo parágrafo. Fim."
+  );
+  assert.equal(
+    applyBeforeCleanup("A. Nova linha. B.", { voiceCommands: false }),
+    "A. Nova linha. B."
+  );
+});
+
+test("o que sobra para a etapa de colar continua funcionando", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bc-"));
+  const store = FormattingRulesStore.forUserData(dir);
+  const { applyBeforeCleanup } = require("../../src/helpers/voiceCommands.js");
+  const before = applyBeforeCleanup("Nova linha. A. Nova linha. B. Novo parágrafo. C.");
+  assert.equal(store.format(before).text, "\nA.\nB.\n\nC.");
+});

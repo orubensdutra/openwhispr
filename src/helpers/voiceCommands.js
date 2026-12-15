@@ -157,7 +157,11 @@ const LINE_BREAK_RE = new RegExp(
   "gu"
 );
 
-function applyLineBreaks(input) {
+// Opções (usadas antes da limpeza com IA): `paragraphs: false` deixa "novo
+// parágrafo" como palavras; `keepLeading: true` deixa o "nova linha" do começo
+// como palavras (a limpeza apara o começo do texto e a quebra se perderia).
+// Esses ficam para a etapa de colar.
+function applyLineBreaks(input, { paragraphs = true, keepLeading = false } = {}) {
   const text = typeof input === "string" ? input.normalize("NFC") : "";
   if (!text) return { text, applied: 0 };
   const folded = foldKeepLength(text);
@@ -167,6 +171,8 @@ function applyLineBreaks(input) {
   LINE_BREAK_RE.lastIndex = 0;
   let m;
   while ((m = LINE_BREAK_RE.exec(folded)) !== null) {
+    if (m.groups.para && !paragraphs) continue;
+    if (keepLeading && !text.slice(0, m.index).trim()) continue;
     out += text.slice(cursor, m.index).replace(/[ \t]+$/u, "") + (m.groups.para ? "\n\n" : "\n");
     cursor = m.index + m[0].length;
     applied++;
@@ -179,4 +185,23 @@ function applyLineBreaks(input) {
   return { text: out, applied };
 }
 
-module.exports = { applyVoiceCommands, applyLineBreaks };
+/**
+ * Etapa antes da limpeza com IA: aplica as correções ("apagar a última frase",
+ * "corrigir X para Y") e as quebras "nova linha", e tira a frase de parada, para
+ * a IA já receber o texto pronto e não ter como apagar ou trocar os comandos.
+ */
+function applyBeforeCleanup(input, { voiceCommands = true, voiceStop = false, stopPhrase } = {}) {
+  let text = typeof input === "string" ? input : "";
+  if (!text) return text;
+  if (voiceStop) {
+    const { stripStopPhrase } = require("./voiceStop");
+    text = stripStopPhrase(text, stopPhrase);
+  }
+  if (voiceCommands) {
+    text = applyVoiceCommands(text).text;
+    text = applyLineBreaks(text, { paragraphs: false, keepLeading: true }).text;
+  }
+  return text;
+}
+
+module.exports = { applyVoiceCommands, applyLineBreaks, applyBeforeCleanup };

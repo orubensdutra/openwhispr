@@ -133,6 +133,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   previewFormattingRules: (text) => ipcRenderer.invoke("formatting-rules-preview", text),
   exportSnippetsFile: (snippets) => ipcRenderer.invoke("snippets-export-file", snippets),
   importSnippetsFile: () => ipcRenderer.invoke("snippets-import-file"),
+  applyVoiceBeforeCleanup: (text) => ipcRenderer.invoke("voice-before-cleanup", text),
   captureSelectedText: (options) => ipcRenderer.invoke("capture-selected-text", options),
   cancelSelectionEdit: (sessionId) => ipcRenderer.invoke("cancel-selection-edit", sessionId),
   replaceSelectedText: (sessionId, text, options) =>

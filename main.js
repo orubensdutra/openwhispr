@@ -533,6 +533,15 @@ function initializeCoreManagers() {
     ipcMain.handle("formatting-rules-parse", (_event, text) => parseRulesText(text));
     ipcMain.handle("formatting-rules-to-text", (_event, rules) => rulesToText(rules));
     ipcMain.handle("formatting-rules-preview", (_event, text) => formattingRulesStore.format(text));
+    // Versão personalizada: correções por voz e "nova linha" antes da limpeza com IA.
+    ipcMain.handle("voice-before-cleanup", (_event, text) => {
+      const state = formattingRulesStore.load();
+      return require("./src/helpers/voiceCommands").applyBeforeCleanup(text, {
+        voiceCommands: state.voiceCommands,
+        voiceStop: state.voiceStop,
+        stopPhrase: state.voiceStopPhrase,
+      });
+    });
     // Versão personalizada: exportar e importar trechos.
     require("./src/helpers/snippetsFile").registerSnippetsFileIpc(ipcMain);
   }

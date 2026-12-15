@@ -31,9 +31,20 @@ export function getCleanupSystemPrompt(
   const prompt = resolvePrompt("cleanup", { agentName, language, customDictionary, uiLanguage });
   // A custom cleanup prompt is the user's own instruction, which the tone's
   // priority sentence would override; Cloud cleanup skips the tone the same way.
-  if (useSettingsStore.getState().customPrompts.cleanup) return prompt;
-  return appendToneStyleSuffix(prompt, toneStyle);
+  if (useSettingsStore.getState().customPrompts.cleanup) return `${prompt}${VOICE_COMMANDS_SUFFIX}`;
+  // O tom fica por último, como no original.
+  return appendToneStyleSuffix(`${prompt}${VOICE_COMMANDS_SUFFIX}`, toneStyle);
 }
+
+// Versão personalizada: a formatação ao colar depende destas expressões e das
+// quebras de linha; a limpeza com IA (local ou com chave própria) não pode mexer
+// nelas. A limpeza pela nuvem do OpenWhispr usa as instruções do servidor.
+const VOICE_COMMANDS_SUFFIX =
+  "\n\nPreserve exatamente as quebras de linha do texto, sem juntar linhas nem acrescentar " +
+  "linhas em branco. Mantenha, sem alterar, mover, traduzir ou remover, estas expressões, " +
+  'que são comandos de formatação: "nova linha", "novo parágrafo", "tabela", ' +
+  '"fim da tabela", "cabeçalho", "colunas", "próxima coluna", "vazio" e "título". ' +
+  "Não troque vírgulas por parênteses.";
 
 export function getWordBoost(customDictionary?: string[]): string[] {
   if (!customDictionary || customDictionary.length === 0) return [];
