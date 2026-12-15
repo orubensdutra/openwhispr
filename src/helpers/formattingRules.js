@@ -558,10 +558,10 @@ class FormattingRulesStore {
       typeof rawText === "string" ? rawText.replace(/\(\s*\(([^()]*)\)\s*\)/g, "($1)") : rawText;
     // Versão personalizada: a frase de parada ("fim do ditado") não vai para o laudo.
     if (voiceStop && typeof text === "string") text = stripStopPhrase(text, voiceStopPhrase);
-    // Linhas em branco que chegam prontas (a limpeza com IA às vezes troca o
-    // "nova linha" ditado por um parágrafo) viram uma quebra só. Linha em branco
-    // só quando se dita "novo parágrafo" ou a regra pede.
-    if (typeof text === "string") text = text.replace(/[ \t]*\r?\n(?:[ \t]*\r?\n)+[ \t]*/g, "\n");
+    // Mais de uma linha em branco seguida vira uma só (a limpeza com IA às vezes
+    // acrescenta). Uma linha em branco ditada ("nova linha, nova linha" ou "novo
+    // parágrafo") fica.
+    if (typeof text === "string") text = text.replace(/\n(?:[ \t]*\r?\n){2,}[ \t]*/g, "\n\n");
     // Versão personalizada: "apagar a última frase", "corrigir X para Y"…
     if (voiceCommands && typeof text === "string") {
       text = applyLineBreaks(applyVoiceCommands(text).text).text;

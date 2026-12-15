@@ -102,16 +102,11 @@ test("'nova linha' vira <br> no mesmo parágrafo, não parágrafo novo", () => {
   assert.match(html, /<p style="margin:0">Três fragmentos\.<br>Dois blocos\.<\/p>/);
 });
 
-test("linha em branco que chega pronta vira uma quebra só", () => {
+test("mais de uma linha em branco seguida vira uma só", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bl-"));
   const store = FormattingRulesStore.forUserData(dir);
-  store.save({
-    enabled: true,
-    rules: parseRulesText("microscopia | maiúsculo, negrito, centralizado").rules,
-  });
-  const r = store.format("Microscopia: normais.\n\nA pesquisa positiva. Nova linha. Outra.");
-  assert.equal(r.text, "MICROSCOPIA:\nNormais.\nA pesquisa positiva.\nOutra.");
-  assert.match(r.html, /<p style="margin:0">Normais\.<br>A pesquisa positiva\.<br>Outra\.<\/p>/);
+  assert.equal(store.format("A.\n\n\n\nB.").text, "A.\n\nB.");
+  assert.equal(store.format("A.\n\nB.").text, "A.\n\nB.");
 });
 
 test("'nova linha' no começo do ditado pula para baixo do texto que já está no laudo", () => {
@@ -155,4 +150,34 @@ test("o que sobra para a etapa de colar continua funcionando", () => {
   const { applyBeforeCleanup } = require("../../src/helpers/voiceCommands.js");
   const before = applyBeforeCleanup("Nova linha. A. Nova linha. B. Novo parágrafo. C.");
   assert.equal(store.format(before).text, "\nA.\nB.\n\nC.");
+});
+
+test("depois da limpeza, as quebras ditadas voltam ao lugar", () => {
+  const { applyBeforeCleanup, restoreLineBreaks } = require("../../src/helpers/voiceCommands.js");
+  const before = applyBeforeCleanup(
+    "Fígado com esteatose. Corrigir fígado parabaço. Nova linha. Nova linha. A pesquisa de HPP é positiva, uma cruz."
+  );
+  assert.equal(before, "Baço com esteatose.\n\nA pesquisa de HPP é positiva, uma cruz.");
+  // A IA juntou as linhas e trocou palavras.
+  const cleaned =
+    "Baço com esteatose. A pesquisa de Helicobacter pylori (carbol fucsina) é positiva, (+/+++).";
+  assert.equal(
+    restoreLineBreaks(before, cleaned),
+    "Baço com esteatose.\n\nA pesquisa de Helicobacter pylori (carbol fucsina) é positiva, (+/+++)."
+  );
+  // Quebras que a IA acrescentou por conta própria saem.
+  assert.equal(
+    restoreLineBreaks("A medula.\nB normal.", "A medula.\n\nB\nnormal."),
+    "A medula.\nB normal."
+  );
+  // Começo de linha que sumiu: a quebra fica de fora, sem estragar o texto.
+  assert.equal(restoreLineBreaks("Um.\nXyz abc.", "Um. Outra coisa."), "Um. Outra coisa.");
+});
+
+test("'corrigir X para Y' com 'para' grudado", () => {
+  assert.equal(applyVoiceCommands("Fígado normal. Corrigir fígado parabaço.").text, "Baço normal.");
+  assert.equal(
+    applyVoiceCommands("Gastrite leve. Trocar leve pormoderada.").text,
+    "Gastrite moderada."
+  );
 });

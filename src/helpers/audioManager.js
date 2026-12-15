@@ -1542,6 +1542,18 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
 
   // Managed enterprise STT outranks the local lane, so the local engine never
   // sees this recording, and its refusal must not stop the enterprise route.
+  async _restoreVoiceLineBreaks(before, after) {
+    try {
+      const result = await Promise.race([
+        window.electronAPI?.restoreVoiceLineBreaks?.(before, after),
+        new Promise((resolve) => setTimeout(() => resolve(null), 500)),
+      ]);
+      return typeof result === "string" ? result : after;
+    } catch {
+      return after;
+    }
+  }
+
   async _applyVoiceBeforeCleanup(text) {
     try {
       const result = await Promise.race([
@@ -3619,8 +3631,19 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
 
   async processTranscription(text, source, wasCancelled = neverCancelled, options = {}) {
     try {
-      const result = await this.processTranscriptionCore(text, source, wasCancelled, options);
+      // Versão personalizada: correções por voz e "nova linha" antes da limpeza
+      // com IA, para ela já receber o texto pronto; depois dela, as quebras
+      // ditadas voltam ao lugar (a IA costuma juntar as linhas).
+      const voiceCommands = !this.voiceAgentRequested && !this.translationRequested;
+      const prepared =
+        voiceCommands && typeof text === "string" && text.trim()
+          ? await this._applyVoiceBeforeCleanup(text)
+          : text;
+      let result = await this.processTranscriptionCore(prepared, source, wasCancelled, options);
       if (wasCancelled()) return result;
+      if (voiceCommands && typeof result === "string" && /\n/.test(prepared)) {
+        result = await this._restoreVoiceLineBreaks(prepared.trim(), result);
+      }
       return this.finalizeChineseScript(result);
     } catch (error) {
       attachTranscript(error, text);
@@ -3634,7 +3657,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
     wasCancelled = neverCancelled,
     { cleanedText } = {}
   ) {
-    let normalizedText = typeof text === "string" ? text.trim() : "";
+    const normalizedText = typeof text === "string" ? text.trim() : "";
 
     if (!normalizedText) {
       logger.logReasoning("TRANSCRIPTION_EMPTY_SKIPPING_REASONING", {
@@ -3644,13 +3667,6 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
       return normalizedText;
     }
     if (wasCancelled()) return normalizedText;
-
-    // Versão personalizada: correções por voz e "nova linha" antes da limpeza
-    // com IA, para ela já receber o texto pronto e não apagar os comandos.
-    if (!this.voiceAgentRequested && !this.translationRequested) {
-      normalizedText = await this._applyVoiceBeforeCleanup(normalizedText);
-      if (!normalizedText) return normalizedText;
-    }
 
     logger.logReasoning("TRANSCRIPTION_RECEIVED", {
       source,

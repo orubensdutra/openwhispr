@@ -134,6 +134,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
   exportSnippetsFile: (snippets) => ipcRenderer.invoke("snippets-export-file", snippets),
   importSnippetsFile: () => ipcRenderer.invoke("snippets-import-file"),
   applyVoiceBeforeCleanup: (text) => ipcRenderer.invoke("voice-before-cleanup", text),
+  restoreVoiceLineBreaks: (before, after) =>
+    ipcRenderer.invoke("voice-after-cleanup", before, after),
   captureSelectedText: (options) => ipcRenderer.invoke("capture-selected-text", options),
   cancelSelectionEdit: (sessionId) => ipcRenderer.invoke("cancel-selection-edit", sessionId),
   replaceSelectedText: (sessionId, text, options) =>

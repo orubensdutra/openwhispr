@@ -32,8 +32,8 @@ const COMMAND_RE = new RegExp(
     String.raw`(?:` +
     String.raw`(?<delSentence>apag(?:ar|a|ue)\s+(?:a\s+)?(?:ultima\s+frase|frase\s+anterior))` +
     String.raw`|(?<delWord>apag(?:ar|a|ue)\s+(?:a\s+)?ultima\s+palavra)` +
-    String.raw`|(?<fix>(?:corrigir|corrige|corrija)\s+(?<fixFrom>.+?)\s+para\s+(?<fixTo>[^.!?\n]+?))` +
-    String.raw`|(?<swap>(?:trocar|troca|troque|substituir|substitui|substitua)\s+(?<swapFrom>.+?)\s+por\s+(?<swapTo>[^.!?\n]+?))` +
+    String.raw`|(?<fix>(?:corrigir|corrige|corrija)\s+(?<fixFrom>.+?)\s+para\s*(?<fixTo>[^.!?\n]+?))` +
+    String.raw`|(?<swap>(?:trocar|troca|troque|substituir|substitui|substitua)\s+(?<swapFrom>.+?)\s+por\s*(?<swapTo>[^.!?\n]+?))` +
     String.raw`)\s*(?:[.!?]+|(?=\n)|$)`,
   "u"
 );
@@ -204,4 +204,61 @@ function applyBeforeCleanup(input, { voiceCommands = true, voiceStop = false, st
   return text;
 }
 
-module.exports = { applyVoiceCommands, applyLineBreaks, applyBeforeCleanup };
+// Palavras (só letras e números) com a posição de cada uma no texto.
+function wordsWithPositions(text) {
+  const words = [];
+  const re = /[\p{L}\p{N}]+/gu;
+  const folded = foldKeepLength(text);
+  let m;
+  while ((m = re.exec(folded)) !== null) words.push({ word: m[0], start: m.index });
+  return words;
+}
+
+/**
+ * Depois da limpeza com IA: a IA costuma juntar as linhas. Recoloca cada quebra
+ * que existia antes da limpeza, procurando no texto limpo onde começava a linha
+ * seguinte (as 3 primeiras palavras dela; se não achar, 2; depois 1 palavra
+ * longa). As quebras que a IA pôs por conta própria saem. Uma quebra cujo
+ * começo de linha não aparece mais fica de fora.
+ */
+function restoreLineBreaks(before, after) {
+  if (typeof before !== "string" || typeof after !== "string") return after;
+  const lines = before.normalize("NFC").split("\n");
+  if (lines.length < 2) return after;
+  // As quebras finais são as que foram ditadas: as que a IA pôs ou tirou saem,
+  // e as ditadas voltam abaixo.
+  let text = after.normalize("NFC").replace(/[ \t]*\n+[ \t]*/g, " ");
+  let searchFrom = 0;
+  for (let i = 1; i < lines.length; i++) {
+    const lineWords = wordsWithPositions(lines[i]).map((w) => w.word);
+    // Linha em branco: a quebra dupla vai junto com a próxima linha com texto.
+    if (!lineWords.length) continue;
+    const blankBefore = lines[i - 1].trim() === "" && i > 1;
+    const outWords = wordsWithPositions(text).filter((w) => w.start >= searchFrom);
+    let found = null;
+    for (const n of [3, 2, 1]) {
+      const key = lineWords.slice(0, n);
+      if (key.length < n) continue;
+      if (n === 1 && key[0].length < 4) break;
+      for (let k = 0; k + n <= outWords.length; k++) {
+        if (key.every((w, j) => outWords[k + j].word === w)) {
+          found = outWords[k];
+          break;
+        }
+      }
+      if (found) break;
+    }
+    if (!found) continue;
+    const breaks = blankBefore ? "\n\n" : "\n";
+    const head = text.slice(0, found.start).replace(/[ \t]+$/u, "");
+    if (!head.endsWith("\n")) {
+      text = head + breaks + text.slice(found.start);
+      searchFrom = head.length + breaks.length + 1;
+    } else {
+      searchFrom = found.start + 1;
+    }
+  }
+  return text;
+}
+
+module.exports = { applyVoiceCommands, applyLineBreaks, applyBeforeCleanup, restoreLineBreaks };

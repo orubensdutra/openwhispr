@@ -542,6 +542,9 @@ function initializeCoreManagers() {
         stopPhrase: state.voiceStopPhrase,
       });
     });
+    ipcMain.handle("voice-after-cleanup", (_event, before, after) =>
+      require("./src/helpers/voiceCommands").restoreLineBreaks(before, after)
+    );
     // Versão personalizada: exportar e importar trechos.
     require("./src/helpers/snippetsFile").registerSnippetsFileIpc(ipcMain);
   }
