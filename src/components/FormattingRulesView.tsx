@@ -383,9 +383,9 @@ export default function FormattingRulesView() {
           <div className="text-sm font-medium">Converter medidas e fragmentos</div>
           <p className="mt-1 text-sm text-muted-foreground">
             Medidas ditadas viram números com uma casa decimal: "um por zero vírgula um centímetro"
-            sai como 1,0 x 0,1 cm. Vale para centímetro, milímetro e micrômetro, em qualquer parte
-            do texto, e só quando a medida termina com a unidade. A quantidade de fragmentos vai por
-            extenso: "3 fragmentos" sai como "três fragmentos".
+            sai como 1,0 x 0,1 cm. Vale para centímetro, milímetro, micrômetro, grama, miligrama e
+            quilo, em qualquer parte do texto, e só quando a medida termina com a unidade. A
+            quantidade de fragmentos vai por extenso: "3 fragmentos" sai como "três fragmentos".
           </p>
         </div>
         <Toggle
@@ -459,8 +459,9 @@ export default function FormattingRulesView() {
           <div className="text-sm font-medium">Números de frasco e identificadores corridos</div>
           <p className="mt-1 text-sm text-muted-foreground">
             Números ditados em grupos ficam juntos: "244-94-13" ou "244.14.13" saem como 2449413, e
-            "RL-14-13" como RL1413. Decimais com vírgula, medidas, datas com barra e marcadores como
-            Ki-67 ou HER-2 ficam como estão.
+            "RL-14-13" como RL1413. Depois do número do frasco vêm sempre dois-pontos: "Frasco
+            2449413, pele" sai como "Frasco 2449413: pele". Decimais com vírgula, medidas, datas com
+            barra e marcadores como Ki-67 ou HER-2 ficam como estão.
           </p>
         </div>
         <Toggle

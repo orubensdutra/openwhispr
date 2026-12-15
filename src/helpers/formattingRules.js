@@ -10,7 +10,7 @@
 const fs = require("fs");
 const path = require("path");
 const { convertMeasures } = require("./measures");
-const { joinIdentifiers } = require("./identifiers");
+const { joinIdentifiers, fixFrascoColon } = require("./identifiers");
 const { DEFAULT_STOP_PHRASE, stripStopPhrase } = require("./voiceStop");
 const { applyVoiceCommands, applyLineBreaks } = require("./voiceCommands");
 const {
@@ -570,7 +570,9 @@ class FormattingRulesStore {
     // centímetro" → "1,0 x 0,1 cm") antes das regras de formatação.
     // Números de frasco e identificadores ditados em grupos ficam "corridos"
     // ("244-94-13" → "2449413") antes da conversão de medidas.
-    if (identifiers && typeof text === "string") text = joinIdentifiers(text).text;
+    if (identifiers && typeof text === "string") {
+      text = fixFrascoColon(joinIdentifiers(text).text).text;
+    }
     const converted = measures ? convertMeasures(text) : { text, converted: 0 };
     const extra = { measures: converted.converted, tables: 0 };
     const segments = tables ? splitDictatedTables(converted.text) : null;

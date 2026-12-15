@@ -81,3 +81,10 @@ test("percentual por extenso vira número com %", () => {
   assert.equal(convertMeasures("dois vírgula cinco por cento").text, "2,5%");
   assert.equal(convertMeasures("cem por cento").text, "100%");
 });
+
+test("pesos também saem com uma casa decimal", () => {
+  assert.equal(convertMeasures("Peso de trinta e dois gramas.").text, "Peso de 32,0 g.");
+  assert.equal(convertMeasures("pesando 12 g e 3 kg").text, "pesando 12,0 g e 3,0 kg");
+  assert.equal(convertMeasures("duzentos miligramas").text, "200,0 mg");
+  assert.equal(convertMeasures("peso 0,5 g").text, "peso 0,5 g");
+});

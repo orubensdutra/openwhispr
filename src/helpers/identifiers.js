@@ -43,4 +43,32 @@ function joinIdentifiers(input) {
   return { text: out, joined };
 }
 
-module.exports = { joinIdentifiers };
+// "Frasco 2449413, pele" → "Frasco 2449413: pele". Depois do número do frasco
+// vem sempre dois-pontos: vírgula, ponto ou nada viram ":".
+const FRASCO_RE =
+  /(?<![\p{L}\p{N}])(?<word>frascos?)(?<sep>\s+(?:n[º°o]\.?\s*)?)(?<id>\p{Lu}{0,4}\d+)(?![\p{L}\p{N}])[ \t]*(?:[,.;:]+|(?=\s|$))[ \t]*/giu;
+
+function fixFrascoColon(input) {
+  const text = typeof input === "string" ? input : "";
+  if (!text) return { text, fixed: 0 };
+  let fixed = 0;
+  const out = text.replace(FRASCO_RE, (match, ...args) => {
+    const named = args[args.length - 1];
+    const offset = args[args.length - 3];
+    const end = offset + match.length;
+    fixed++;
+    const rest = text.slice(end);
+    // Quebra de linha logo depois: os dois-pontos ficam colados ao número.
+    const spacer = rest === "" || /^[\r\n]/.test(rest) ? "" : " ";
+    return `${named.word}${named.sep}${named.id}:${spacer}`;
+  });
+  // Depois dos dois-pontos o texto continua a frase: "Frasco 1. Pele" → "Frasco
+  // 1: pele" (siglas como "HE" ficam).
+  const continued = out.replace(
+    /(?<![\p{L}\p{N}])([Ff][Rr][Aa][Ss][Cc][Oo][Ss]?\s+(?:[Nn][º°oO]\.?\s*)?\p{Lu}{0,4}\d+: )(\p{Lu})(?=\p{Ll})/gu,
+    (_m, head, ch) => head + ch.toLocaleLowerCase("pt-BR")
+  );
+  return { text: continued, fixed };
+}
+
+module.exports = { joinIdentifiers, fixFrascoColon };

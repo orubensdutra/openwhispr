@@ -4,6 +4,7 @@
 //   "três vírgula cinco por dois por um centímetro" → "3,5 x 2,0 x 1,0 cm"
 //   "1 por 0,1 centímetro"                          → "1,0 x 0,1 cm"
 //   "doze micrômetros"                              → "12,0 µm"
+//   "trinta e dois gramas" / "32 g"                 → "32,0 g"
 //
 // Só converte quando a sequência termina numa unidade (cm, mm, µm), para não
 // mexer em "um fragmento" ou "dois cortes". Todo número sai com pelo menos uma
@@ -23,6 +24,19 @@ const UNITS = {
   micra: "µm",
   µm: "µm",
   μm: "µm",
+  // Pesos (também sempre com uma casa decimal).
+  grama: "g",
+  gramas: "g",
+  g: "g",
+  gr: "g",
+  miligrama: "mg",
+  miligramas: "mg",
+  mg: "mg",
+  quilo: "kg",
+  quilos: "kg",
+  quilograma: "kg",
+  quilogramas: "kg",
+  kg: "kg",
 };
 
 const UNIT_WORDS = {
